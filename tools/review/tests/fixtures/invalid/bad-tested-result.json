@@ -1,0 +1,24 @@
+{
+  "schema": "fluxvale.review.evidence/0.1",
+  "reviewed_commit": "4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70",
+  "merge_base": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6",
+  "date": "2026-12-21",
+  "reviewer": "independent reviewer (sample project)",
+  "scope": "Diff merge_base..reviewed_commit (fictional example data)",
+  "tested": [
+    {
+      "what": "unit tests",
+      "how": "python -m unittest discover -s tests",
+      "result": "SKIPPED"
+    }
+  ],
+  "blockers": [],
+  "advisories": [],
+  "gaps": [
+    {
+      "check": "integration suite",
+      "reason": "needs a live broker that is not available to offline review"
+    }
+  ],
+  "summary": "The tested result is not one of the allowed values, so the document cannot be interpreted."
+}

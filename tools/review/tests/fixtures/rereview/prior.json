@@ -1,0 +1,42 @@
+{
+  "schema": "fluxvale.review.evidence/0.1",
+  "reviewed_commit": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+  "merge_base": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6",
+  "date": "2026-12-20",
+  "reviewer": "independent reviewer (sample project)",
+  "issue": "sample-org/widgets-service#42",
+  "scope": "Diff merge_base..reviewed_commit on sample-org/widgets-service: src/queue.py, tests/test_queue.py (fictional example data)",
+  "tested": [
+    {
+      "what": "unit tests",
+      "how": "python -m unittest tests.test_queue",
+      "result": "fail"
+    },
+    {
+      "what": "lint changed files",
+      "how": "python -m flake8 src/queue.py tests/test_queue.py",
+      "result": "pass"
+    }
+  ],
+  "blockers": [
+    {
+      "location": "src/queue.py:20-27 (consumer loop)",
+      "failure_path": "consume(queue) with a stub that always returns an empty batch; the loop never checks the shutdown flag",
+      "impact": "the consumer cannot be stopped during deployment and blocks shutdown",
+      "correction": "check the shutdown flag on every iteration and exit the loop"
+    }
+  ],
+  "advisories": [
+    {
+      "location": "src/queue.py:8 (batch size)",
+      "suggestion": "make the batch size a parameter instead of a module constant"
+    }
+  ],
+  "gaps": [
+    {
+      "check": "consumer restart integration test",
+      "reason": "requires a broker that is not available offline"
+    }
+  ],
+  "summary": "One blocker: the consumer loop ignores the shutdown flag, reproduced by the failing unit test. Lint passes; the restart integration test was not run."
+}

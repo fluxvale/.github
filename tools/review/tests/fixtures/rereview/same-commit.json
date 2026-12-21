@@ -1,0 +1,44 @@
+{
+  "schema": "fluxvale.review.evidence/0.1",
+  "reviewed_commit": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",
+  "merge_base": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6",
+  "date": "2026-12-21",
+  "reviewer": "independent reviewer (sample project)",
+  "scope": "Re-review of the revised consumer change (fictional example data)",
+  "tested": [
+    {
+      "what": "unit tests",
+      "how": "python -m unittest tests.test_queue",
+      "result": "pass"
+    },
+    {
+      "what": "lint changed files",
+      "how": "python -m flake8 src/queue.py tests/test_queue.py",
+      "result": "pass"
+    }
+  ],
+  "blockers": [],
+  "advisories": [],
+  "gaps": [
+    {
+      "check": "consumer restart integration test",
+      "reason": "still requires a broker that is not available offline"
+    }
+  ],
+  "summary": "Claims a re-review but binds to the same commit as the superseded review, so nothing new was reviewed.",
+  "re_review": {
+    "supersedes": "prior.json",
+    "delta": "no changes",
+    "reverified": [
+      "unit tests",
+      "lint on changed files"
+    ],
+    "blocker_dispositions": [
+      {
+        "prior_location": "src/queue.py:20-27 (consumer loop)",
+        "status": "resolved",
+        "evidence": "read the loop change and ran the new regression test"
+      }
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "fluxvale.review.evidence/0.1",
+  "reviewed_commit": "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f",
+  "merge_base": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6",
+  "date": "2026-12-21",
+  "reviewer": "independent reviewer (sample project)",
+  "scope": "Diff merge_base..reviewed_commit (fictional example data)",
+  "tested": [
+    {
+      "what": "unit tests",
+      "how": "python -m unittest tests.test_retry",
+      "result": "fail"
+    }
+  ],
+  "blockers": [
+    {
+      "location": "src/retry.py:38-46 (retry loop)",
+      "failure_path": "call retry(send) with a service stub that always returns an error; attempts is never incremented",
+      "impact": "the worker retries forever and the failure is never reported",
+      "correction": "bound attempts (for example 3) and raise when the bound is exceeded"
+    },
+    {
+      "location": "src/retry.py:38-46 (retry loop)",
+      "failure_path": "call retry(send) twice with a service stub that recovers; the backoff sleep is negative",
+      "impact": "the worker busy-loops instead of waiting",
+      "correction": "clamp the computed backoff to zero or more"
+    }
+  ],
+  "advisories": [],
+  "gaps": [],
+  "summary": "Two blockers share one location, which makes re-review dispositions ambiguous."
+}

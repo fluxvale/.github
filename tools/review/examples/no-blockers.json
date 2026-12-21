@@ -1,0 +1,40 @@
+{
+  "schema": "fluxvale.review.evidence/0.1",
+  "reviewed_commit": "4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70",
+  "merge_base": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6",
+  "date": "2026-12-21",
+  "reviewer": "independent reviewer (sample project)",
+  "issue": "sample-org/widgets-service#41",
+  "scope": "Diff merge_base..reviewed_commit on sample-org/widgets-service: src/config.py, tests/test_config.py (fictional example data)",
+  "tested": [
+    {
+      "what": "unit tests",
+      "how": "python -m unittest discover -s tests",
+      "result": "pass"
+    },
+    {
+      "what": "config reload boundary case",
+      "how": "run tests/test_config.py with a read-only config directory",
+      "result": "pass"
+    },
+    {
+      "what": "integration suite",
+      "how": "requires a live broker, not available offline",
+      "result": "not-run"
+    }
+  ],
+  "blockers": [],
+  "advisories": [
+    {
+      "location": "src/config.py:31 (load loop)",
+      "suggestion": "log the skipped key once instead of once per file"
+    }
+  ],
+  "gaps": [
+    {
+      "check": "integration suite",
+      "reason": "needs a live broker that is not available to offline review"
+    }
+  ],
+  "summary": "No blockers. Config reload is bounded and tested at the read-only boundary; the integration suite was not run (see gaps)."
+}

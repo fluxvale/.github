@@ -1,0 +1,92 @@
+{
+  "cases": [
+    {
+      "path": "invalid/bad-schema.json",
+      "expect_contains": ["'schema' must be 'fluxvale.review.evidence/0.1'"]
+    },
+    {
+      "path": "invalid/short-sha.json",
+      "expect_contains": ["'reviewed_commit' must be"]
+    },
+    {
+      "path": "invalid/uppercase-sha.json",
+      "expect_contains": ["'reviewed_commit' must be"]
+    },
+    {
+      "path": "invalid/bad-merge-base.json",
+      "expect_contains": ["'merge_base' must be"]
+    },
+    {
+      "path": "invalid/bad-date.json",
+      "expect_contains": ["'date' must be"]
+    },
+    {
+      "path": "invalid/missing-summary.json",
+      "expect_contains": ["missing required field 'summary'"]
+    },
+    {
+      "path": "invalid/unknown-field.json",
+      "expect_contains": ["unknown field 'approved_by'"]
+    },
+    {
+      "path": "invalid/blocker-missing-impact.json",
+      "expect_contains": ["'impact' must be a non-empty string"]
+    },
+    {
+      "path": "invalid/fail-without-blocker.json",
+      "expect_contains": ["failing check but 'blockers' is empty"]
+    },
+    {
+      "path": "invalid/not-run-without-gap.json",
+      "expect_contains": ["but 'gaps' is empty"]
+    },
+    {
+      "path": "invalid/empty-tested-without-gap.json",
+      "expect_contains": ["but 'gaps' is empty"]
+    },
+    {
+      "path": "invalid/duplicate-blocker-location.json",
+      "expect_contains": ["unique 'location'"]
+    },
+    {
+      "path": "invalid/bad-tested-result.json",
+      "expect_contains": ["'result' must be one of"]
+    },
+    {
+      "path": "invalid/unknown-entry-field.json",
+      "expect_contains": ["unknown field 'notes'"]
+    },
+    {
+      "path": "invalid/malformed.json",
+      "expect_contains": ["invalid JSON"]
+    },
+    {
+      "path": "rereview/same-commit.json",
+      "expect_contains": ["must bind to a new commit"]
+    },
+    {
+      "path": "rereview/missing-disposition.json",
+      "expect_contains": ["has no disposition"]
+    },
+    {
+      "path": "rereview/open-not-blocking.json",
+      "expect_contains": ["no current blocker matches"]
+    },
+    {
+      "path": "rereview/unknown-disposition-location.json",
+      "expect_contains": ["matches no prior blocker"]
+    },
+    {
+      "path": "rereview/bad-disposition-status.json",
+      "expect_contains": ["'status' must be one of"]
+    },
+    {
+      "path": "rereview/empty-reverified.json",
+      "expect_contains": ["'reverified' must be"]
+    },
+    {
+      "path": "rereview/supersedes-missing-file.json",
+      "expect_contains": ["supersedes file not found"]
+    }
+  ]
+}
