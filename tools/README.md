@@ -33,7 +33,7 @@ CI, in the consuming repository (`example-org/my-repo`):
 - uses: actions/checkout@<full-commit-sha-of-the-action>
   with:
     repository: fluxvale/.github
-    ref: 2a2edfaece6e1d6a892509868600375f9afaf062  # v0.1.0
+    ref: <full commit SHA of the tag>  # v0.1.0
     path: .fluxvale-standards
     sparse-checkout: |
       tools/pr-check
