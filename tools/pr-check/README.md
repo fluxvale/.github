@@ -1,0 +1,78 @@
+# pr-check local pilot
+
+[pr_check.py](pr_check.py) is a compact, standard-library-only pilot that
+validates pull request metadata from a local GitHub event JSON file: the
+title must match a Conventional Commit pattern with a non-blank subject,
+and the body must reference an issue. References are matched
+case-insensitively with a positive, delimited number, so `Refs #0no` and
+`Closes #12abc` fail, and references hidden inside HTML comments do not
+count: GitHub's issue-closing parser reads the raw body, but the checker
+deliberately ignores comment-hidden references so the visible description
+carries the link. The pilot makes no network calls and changes nothing
+on disk.
+
+`Closes #N` and `Refs #N` are the documented convention; `Fixes #N` and
+`Resolves #N` are also accepted for compatibility with Thalmyra's CI
+gate. The title check accepts the full Conventional Commit type list;
+repositories may enforce a narrower set (Thalmyra's CI omits `style`
+and `revert`).
+
+## Usage
+
+A minimal event file (`event.json`) to try the checks locally:
+
+```json
+{
+  "pull_request": {"title": "fix: parse the rule", "body": "Fixes #42"}
+}
+```
+
+```sh
+python3 tools/pr-check/pr_check.py event.json
+GITHUB_EVENT_PATH=event.json python3 tools/pr-check/pr_check.py
+python3 tools/pr-check/pr_check.py --help
+```
+
+Exit codes: `0` valid, `1` a check failed, `2` a usage or input error
+(missing file, invalid JSON, wrong-shaped event JSON, or extra
+positional arguments). Run the
+[tests](test_pr_check.py) from the repository root:
+
+```sh
+python3 -B -m unittest discover -s tools/pr-check -v
+```
+
+## Advisory workflow example
+
+This pilot ships no workflow file and activates nothing. If it is ever
+promoted, keep the trust properties shown below: the script comes from an
+immutable checkout of the trusted repository pinned by full commit SHA,
+the token is read-only, and nothing from the pull request is ever
+checked out or executed — only the event JSON is read.
+
+```yaml
+# Advisory example only; placeholders stay generic.
+name: pr-check
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trusted script at an immutable ref (never PR code)
+        uses: actions/checkout@<full-commit-sha-of-the-action>
+        with:
+          repository: example-org/.github
+          ref: <full-commit-sha-of-tools/pr-check>
+          persist-credentials: false
+          sparse-checkout: |
+            tools/pr-check
+      - name: Validate PR title and body
+        run: python3 tools/pr-check/pr_check.py "$GITHUB_EVENT_PATH"
+```
+
+Promotion would be a change to automation and trust boundaries, so it
+needs maintainer review per the repository guide.
