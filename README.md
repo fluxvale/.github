@@ -1,6 +1,6 @@
 # FluxVale engineering standards
 
-[Read the v0.1 standard](docs/workflow.md) · [Track adoption](https://github.com/fluxvale/.github/issues/1)
+[Read the v0.2 standard](docs/workflow.md) · [Track adoption](https://github.com/fluxvale/.github/issues/1)
 
 A contributor moving between projects should know how to start work, verify a
 change and get it reviewed. This public repository holds the common workflow.
