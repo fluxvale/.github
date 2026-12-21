@@ -4,9 +4,9 @@ An opt-in, offline command that checks one repository checkout for drift from th
 [FluxVale workflow](../../docs/workflow.md) it adopted, piloting the reusable tooling
 evaluation in [issue #1](https://github.com/fluxvale/.github/issues/1).
 
-**Distribution status:** this tool is not yet distributed at a pinned revision —
-the repository publishes no tags. Consumption via a tagged release is tracked
-separately in issue #1; run it from a checkout of this repository only.
+**Distribution:** tagged revisions of this repository; see
+[tools/README.md](../README.md) for shared conventions, pinned consumption
+and upgrades.
 
 ## What it checks
 

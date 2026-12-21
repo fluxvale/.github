@@ -11,6 +11,8 @@ deliberately ignores comment-hidden references so the visible description
 carries the link. The pilot makes no network calls and changes nothing
 on disk.
 
+Shared conventions and pinned consumption: [tools/README.md](../README.md).
+
 `Closes #N` and `Refs #N` are the documented convention; `Fixes #N` and
 `Resolves #N` are also accepted for compatibility with the reference
 project's CI gate. The title check accepts the full Conventional Commit

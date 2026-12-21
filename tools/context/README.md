@@ -2,6 +2,7 @@
 
 Export committed files from `HEAD` for an outside helper with no
 repository access; run it from the exported repository's root. Refs #1.
+Shared conventions and pinned consumption: [tools/README.md](../README.md).
 
 ## Usage
 
