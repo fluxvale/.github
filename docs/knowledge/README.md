@@ -8,5 +8,5 @@ place. Link to the code and tests. Keep tutorials elsewhere.
 The subsystems so far are the standard itself (`docs/workflow.md`,
 `docs/review.md`), the adoption starting points (`docs/templates/`,
 `templates/`), and the tools `tools/pr-check`, `tools/context` and
-`tools/drift`. No subsystem has needed a note yet; add the first one,
-named after its subsystem, when that changes.
+`tools/drift`. The first note is [pr-check](pr-check.md); add the next
+one, named after its subsystem, when a subsystem needs it.

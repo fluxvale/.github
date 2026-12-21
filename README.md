@@ -1,6 +1,6 @@
 # FluxVale engineering standards
 
-[Read the v0.2 standard](docs/workflow.md) · [Track adoption](https://github.com/fluxvale/.github/issues/1)
+[Read the v0.3 standard](docs/workflow.md) · [Track adoption](https://github.com/fluxvale/.github/issues/1)
 
 A contributor moving between projects should know how to start work, verify a
 change and get it reviewed. This public repository holds the common workflow.
@@ -23,8 +23,9 @@ The workflow applies across FluxVale. Projects adapt the examples under `templat
 Moving them into organization default locations requires a separate review.
 See [decision 0001](docs/decisions/0001-workflow.md).
 
-The [shared tools](tools/README.md) — `pr-check`, `context` and `drift` — are
-consumed at pinned, tagged revisions.
+The [shared tools](tools/README.md): pr-check runs as the merge-blocking
+shared workflow that an organization ruleset requires; `context` and
+`drift` are consumed at pinned, tagged revisions.
 
 ## Contribute here
 

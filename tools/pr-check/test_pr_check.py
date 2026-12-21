@@ -66,6 +66,22 @@ class PositiveCases(unittest.TestCase):
         result = check(event("docs: explain usage", "Resolves #3"))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_part_of_keyword_accepted(self):
+        result = check(event("feat: slice the umbrella work", "Part of #12"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_part_of_keyword_lowercase(self):
+        result = check(event("feat: slice the umbrella work", "part of #12"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_part_of_keyword_uppercase(self):
+        result = check(event("feat: slice the umbrella work", "PART OF #12"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_part_of_reference_with_punctuation(self):
+        result = check(event("feat: slice the umbrella work", "Umbrella slice: Part of #42."))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 class NegativeCases(unittest.TestCase):
     def test_title_missing_type(self):
@@ -128,6 +144,31 @@ class NegativeCases(unittest.TestCase):
         result = check(event("fix:  ", "Refs #0no"))
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("conventional commit", result.stdout)
+        self.assertIn("issue reference", result.stdout)
+
+    def test_part_of_missing_of_rejected(self):
+        result = check(event("fix: tighten checks", "Part #12"))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("issue reference", result.stdout)
+
+    def test_part_of_zero_issue_number(self):
+        result = check(event("fix: tighten checks", "Part of #0"))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("issue reference", result.stdout)
+
+    def test_part_of_non_delimited_issue_number(self):
+        result = check(event("fix: tighten checks", "Part of #12abc"))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("issue reference", result.stdout)
+
+    def test_part_of_reference_hidden_in_html_comment(self):
+        result = check(event("fix: hide comments", "<!-- Part of #5 -->\nNo visible reference."))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("issue reference", result.stdout)
+
+    def test_part_of_not_matched_inside_a_word(self):
+        result = check(event("fix: tighten checks", "Apart of #12"))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("issue reference", result.stdout)
 
 

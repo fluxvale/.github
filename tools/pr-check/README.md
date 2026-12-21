@@ -15,9 +15,10 @@ Shared conventions and pinned consumption: [tools/README.md](../README.md).
 
 `Closes #N` and `Refs #N` are the documented convention; `Fixes #N` and
 `Resolves #N` are also accepted for compatibility with the reference
-project's CI gate. The title check accepts the full Conventional Commit
-type list; repositories may enforce a narrower set (the reference
-project's CI omits `style` and `revert`).
+project's CI gate, and `Part of #N` (case-insensitive) is accepted for
+slice pull requests of an umbrella issue. The title check accepts the full
+Conventional Commit type list; repositories may enforce a narrower set (the
+reference project's CI omits `style` and `revert`).
 
 ## Usage
 
@@ -44,40 +45,34 @@ positional arguments). Run the
 python3 -B -m unittest discover -s tools/pr-check -v
 ```
 
-## Workflow example
+## Shared workflow
 
-Workflow v0.2 requires pr-check in every profile. Repositories adopt it
-through a pinned workflow like the one below, added in their own adoption
-PR; this repository ships no workflow file itself. Keep the trust
-properties shown below: the script comes from an immutable checkout of
-the trusted repository pinned by full commit SHA, the token is read-only,
-and nothing from the pull request is ever checked out or executed — only
-the event JSON is read.
+Workflow v0.3 makes pr-check merge-blocking organization-wide. The shared
+workflow [.github/workflows/pr-check.yml](../../.github/workflows/pr-check.yml)
+in this repository is the single copy: an organization ruleset's "Require
+workflows to pass before merging" rule requires it, pinned to a full commit
+SHA of this repository, on the active repositories' default branches.
+Repositories must not keep their own copy of the workflow, and
+repository-specific PR metadata rules beyond the shared ones stay in the
+repository as separate checks. Changing the shared rules happens here, and
+a release is a single SHA bump in the ruleset.
 
-```yaml
-# Example only; placeholders stay generic.
-name: pr-check
-on:
-  pull_request:
-    types: [opened, edited, synchronize, reopened]
-permissions:
-  contents: read
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trusted script at an immutable ref (never PR code)
-        uses: actions/checkout@<full-commit-sha-of-the-action>
-        with:
-          repository: example-org/.github
-          ref: <full-commit-sha-of-tools/pr-check>
-          persist-credentials: false
-          sparse-checkout: |
-            tools/pr-check
-      - name: Validate PR title and body
-        run: python3 tools/pr-check/pr_check.py "$GITHUB_EVENT_PATH"
-```
+Trust properties: the script comes from an immutable checkout of this
+repository, the token is read-only (`contents: read`), and nothing from the
+pull request is ever checked out or executed — only the event JSON is read.
+In ruleset dispatch the workflow checks the script out at the same commit
+GitHub resolved for the workflow file (`github.workflow_sha`), so the workflow
+and the script always come from one release commit; in this repository's
+own runs the workflow pins the adopted release SHA literally, so
+pull-request head code is never executed. The documented ruleset
+constraints — dispatch ignores `pull_request` filters and uses the default
+activity types, `merge_group` must be declared for merge queues, no
+`cancel-in-progress`, and the ruleset must target only default branches —
+are recorded in
+[decision 0003](../../docs/decisions/0003-central-pr-check-ruleset.md)
+and the
+[issue journal](../../docs/journal/INDEX.md).
 
-Making pr-check block merges stays a per-repository ruleset decision.
-Changes to automation and trust boundaries need maintainer review per
-the repository guide.
+Making pr-check block merges is an organization-level decision: the
+maintainer configures and bumps the ruleset. Changes to automation and
+trust boundaries need maintainer review per the repository guide.

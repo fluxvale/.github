@@ -1,7 +1,9 @@
-# FluxVale development workflow v0.2
+# FluxVale development workflow v0.3
 
 **Status** — Organization baseline. Existing project requirements remain in force.
 Repositories adopt profile requirements through their own pinned adoption PR.
+pr-check is merge-blocking organization-wide: one organization ruleset requires
+the shared workflow in fluxvale/.github, and repositories keep no copy of it.
 Adopt changes to review authority and branch protections explicitly.
 
 ## Start with the issue
@@ -47,9 +49,19 @@ bug fixes and tests for changed behavior.
 ## Open a draft
 
 Use a Conventional Commit title such as `fix(api): bound retries`.
-Use `Closes #42` for completed work and `Refs #42` for partial work.
+Use `Closes #42` for completed work, `Refs #42` for partial work and
+`Part of #42` for a slice of an umbrella issue.
 Describe the reason, affected behavior, evidence and any recovery steps.
 Include before and after evidence where it improves review. Sanitize artifacts.
+
+pr-check is merge-blocking across the organization. An organization ruleset
+requires the shared pr-check workflow stored in fluxvale/.github, pinned to a
+full commit SHA, on the default branches of the active repositories. The
+shared workflow validates the conventional title and issue reference on every
+pull request; repositories must not keep their own copy of it, and
+repository-specific PR metadata rules beyond the shared ones stay in the
+repository as additional checks. Change the shared rules in one place; a
+release is a single SHA bump in the ruleset.
 
 Update documentation in the same change. A decision records a durable
 trade-off, knowledge describes current invariants, a journal preserves
@@ -110,7 +122,7 @@ in the owning project.
 | Context slices from the shared context export tool | Optional | Optional | Optional | Optional |
 | Before and after evidence for visual or behavioral changes | Recommended | Optional | Optional | Optional |
 | Post-merge verification and worktree teardown | Required | Required | Required | Recommended |
-| pr-check pinned by full commit SHA | Required | Required | Required | Required |
+| pr-check: shared workflow required by an organization ruleset; repositories keep no copy, repo-specific PR metadata rules stay in the repo | Required | Required | Required | Required |
 
 Required applies in every repository of the profile, Recommended unless the
 local guide records a deviation, Optional where useful and N/A where the

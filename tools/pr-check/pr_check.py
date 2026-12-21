@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local pr-check pilot: validate a pull request event JSON file.
+"""The shared pr-check: validate a pull request event JSON file.
 
 Reads a GitHub event payload (from argv[1] or $GITHUB_EVENT_PATH; -h
 or --help prints usage) and checks the pull request title and body:
@@ -8,9 +8,11 @@ or --help prints usage) and checks the pull request title and body:
   ``type[optional scope][!]: description`` whose description is not
   blank (whitespace-only descriptions fail)
 - the body references an issue with ``Closes #N``, ``Fixes #N``,
-  ``Resolves #N`` or ``Refs #N`` (case-insensitive; ``Fixes`` and
-  ``Resolves`` are accepted for compatibility with the reference
-  project's CI gate), where ``N`` is a positive, delimited number and
+  ``Resolves #N``, ``Refs #N`` or ``Part of #N`` (case-insensitive;
+  ``Fixes`` and ``Resolves`` are accepted for compatibility with the
+  reference project's CI gate, and ``Part of #N`` marks a slice pull
+  request of an umbrella issue), where ``N`` is a positive, delimited
+  number and
   the reference is visible: GitHub renders HTML comments invisible,
   so references hidden inside them do not count
 
@@ -26,7 +28,7 @@ import sys
 
 TYPES = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
 TITLE_RE = re.compile(rf"^({TYPES})(\([\w.\-]+\))?(!)?: (?=.*\S).+$")
-ISSUE_RE = re.compile(r"(?i)\b(?:closes|fixes|resolves|refs)\s+#[1-9]\d*(?!\w)")
+ISSUE_RE = re.compile(r"(?i)\b(?:closes|fixes|resolves|refs|part\s+of)\s+#[1-9]\d*(?!\w)")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 OPEN_COMMENT_RE = re.compile(r"<!--.*$", re.DOTALL)
 
@@ -82,7 +84,7 @@ def problems(event):
         failures.append(f"title is not a conventional commit: {title!r}")
     body = visible_body(pull.get("body") or "")
     if not ISSUE_RE.search(body):
-        failures.append("body has no issue reference (Closes/Fixes/Resolves/Refs #N)")
+        failures.append("body has no issue reference (Closes/Fixes/Resolves/Refs/Part of #N)")
     return failures
 
 
