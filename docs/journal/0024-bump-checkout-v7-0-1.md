@@ -3,7 +3,8 @@
 ## Links
 
 [Issue #24](https://github.com/fluxvale/.github/issues/24) and its pull
-request.
+request. [Issue #26](https://github.com/fluxvale/.github/issues/26) is
+settled by the dispatch evidence below.
 
 ## Problem
 
@@ -46,6 +47,18 @@ for it in one place.
     uses (`repository`, `ref`, `path`, `persist-credentials`,
     `sparse-checkout`) with unchanged defaults — cone-mode sparse
     checkout still defaults to true — and `runs: node24`.
+- The pr-check run for this pull request's head (run 50839764817) is
+  itself a ruleset dispatch: its job log, fetched through the jobs API,
+  shows `workflow_ref` at the ruleset-pinned default-branch commit
+  40fe61f and downloads the old `actions/checkout@11d5960a` pin, so the
+  pull request's own workflow file never ran. The body edit at
+  2026-12-21T16:03:47Z created no new run — `edited` does not re-run
+  pr-check in this repository either; a title or body fix here needs a
+  push or a close/reopen, as in every other targeted repository.
+- The same run's log carries GitHub's "Node.js 20 is deprecated …
+  forced to run on Node.js 24" warning against the old 11d5960a pin;
+  v7.0.1 runs natively on node24, so the bump also removes that
+  warning.
 - No doc or example in this repository shows the checkout pin: a
   repository-wide grep for the old SHA, `checkout@` and `v4.4.0`
   matches only `.github/workflows/pr-check.yml`, so no documentation
@@ -70,11 +83,16 @@ for it in one place.
   every open pull request in the targeted repositories, each needing a
   push, branch update or close/reopen; `edited` does not re-run
   ruleset-dispatched runs, so title or body fixes need a push or
-  reopen; and ruleset run logs in other repositories 404 through
-  `gh run view --log`, so fetch them with
-  `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`), with a shorter
-  Releasing subsection in
+  reopen; and ruleset-dispatched run logs 404 through
+  `gh run view --log`, in this repository as elsewhere, so fetch them
+  with `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`), with a
+  shorter Releasing subsection in
   [tools/pr-check/README.md](../../tools/pr-check/README.md).
+- Correct the `edited` claim wherever the repository documents it, on
+  the dispatch evidence above: the knowledge note's dispatch bullets
+  and release procedure, the workflow header and step comments
+  (comment-only, no logic change), and the README Releasing
+  subsection. Issue #26 is closed on that evidence.
 - This journal entry and its index row record the release-note audit
   and the procedure.
 
@@ -89,3 +107,6 @@ for it in one place.
 - This repository's own literal adopted SHA follows the release in a
   separate adoption change, as journal 0022 did for v0.3.0; it is
   deliberately not part of this change.
+- `AGENTS.md` still says the workflow triggers normally on this
+  repository's own pull requests; updating that protected file is left
+  as a follow-up change.
