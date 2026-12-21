@@ -34,8 +34,10 @@ What GitHub documents, checked from the live docs on 2026-12-21:
   covers public and private targets (same page, "Using a workflow file").
 - The [REST rulesets API](https://docs.github.com/en/rest/orgs/rules)
   accepts one workflow reference per entry with `path`, `ref`,
-  `repository_id` and `sha`; the 2023-10-11 changelog confirms the file can
-  be selected "from a specific branch, tag, or SHA". Community reports
+  `repository_id` and `sha`; the [2023-10-11
+  changelog](https://github.blog/changelog/2023-10-11-requiring-workflows-with-repository-rules-is-generally-available/)
+  confirms the file can be selected "from a specific branch, tag, or
+  SHA". Community reports
   exist of tag-pinned rules never dispatching ("Expected — Waiting for
   workflow to run"), with branch refs working, so the SHA pin must be
   verified on one repository before the ruleset is widened.

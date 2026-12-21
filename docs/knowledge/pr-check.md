@@ -21,6 +21,13 @@ The shared checker and its ruleset-required workflow. Code:
   `github.workflow_sha` is not documented for ruleset dispatch; the fallback
   and the identity log step exist so a mismatch is visible, and the first
   dispatch after any ruleset change should be checked in the log.
+- In this repository the check remains self-modifiable: a
+  `pull_request` run executes the pull request's own workflow file, so
+  a PR here can weaken the check in that same PR and pass itself (the
+  immutable script checkout bounds what the run executes, not what the
+  workflow file may do), mitigated by the no-self-merge policy — while
+  ruleset dispatch in other repositories always runs the ruleset-pinned
+  copy, never the pull request's.
 - `merge_group` runs cannot validate pull-request metadata (the event has
   no `pull_request` object), so the run just reports a conclusion for the
   merge queue; each pull request was already validated on its

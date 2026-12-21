@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local pr-check pilot: validate a pull request event JSON file.
+"""The shared pr-check: validate a pull request event JSON file.
 
 Reads a GitHub event payload (from argv[1] or $GITHUB_EVENT_PATH; -h
 or --help prints usage) and checks the pull request title and body:

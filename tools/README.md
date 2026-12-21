@@ -30,25 +30,19 @@ same input. Pin the tag or, better, its full commit SHA
 pr-check is not consumed by copy: workflow v0.3 requires it
 organization-wide through the shared workflow in this repository (see
 [pr-check](pr-check/README.md)), and repositories keep no workflow copy.
-The pinned-checkout pattern below is what a repository uses for a check
-it owns locally, such as repo-specific PR metadata rules beyond the
-shared ones:
+A repo-specific check beyond the shared ones is owned locally — the
+repository's own script in its own workflow, not a copy of the shared
+checker:
 
 CI, in the consuming repository (`example-org/my-repo`):
 
 ```yaml
-- uses: actions/checkout@<full-commit-sha-of-the-action>
-  with:
-    repository: fluxvale/.github
-    ref: <full commit SHA of the tag>  # v0.2.0
-    path: .fluxvale-standards
-    sparse-checkout: |
-      tools/pr-check
-    persist-credentials: false
-- run: python3 .fluxvale-standards/tools/pr-check/pr_check.py "$GITHUB_EVENT_PATH"
+# repo-specific PR metadata rules, beyond the shared ones
+- run: python3 tools/check_pr_metadata.py "$GITHUB_EVENT_PATH"
 ```
 
-Local, from the consuming repository's root:
+`context` and `drift` are still consumed at a pinned revision. Local,
+from the consuming repository's root:
 
 ```sh
 git clone --depth 1 --branch v0.2.0 https://github.com/fluxvale/.github.git \

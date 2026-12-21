@@ -15,8 +15,9 @@ document native checks. Check staged whitespace with
 run the tool tests from the root with
 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/<name>`;
 for workflow changes validate the YAML first (actionlint, else a
-Python parse). CI is the advisory pr-check workflow only; it never
-blocks merges.
+Python parse). CI is the shared pr-check workflow: an organization
+ruleset makes it merge-blocking in the other repositories, while here
+it runs on pull requests through its normal trigger.
 
 ## Practices
 
