@@ -43,6 +43,10 @@ trust boundaries require a maintainer regardless of evidence.
    before sharing. With `--repo <local checkout>` it also verifies that the
    recorded commits exist and the merge base is an ancestor of the head.
    Without it, the report itself flags the unverified binding as a gap.
+   When validating evidence for an active PR, pin the head as well: pass
+   `--expected-head <full commit id>` (the PR head, or `git rev-parse HEAD`
+   in a checkout of the PR branch) so evidence recorded against an older
+   head fails as stale once the PR is updated.
 7. **Re-review after revisions.** Do not edit evidence for a commit that
    was already reviewed. Create a new document that supersedes the earlier
    one, binds to the new head commit, describes the delta, lists the checks
@@ -82,7 +86,7 @@ documents cannot grow unreviewed meaning.
 
 | Field | Required | Content |
 | --- | --- | --- |
-| `supersedes` | yes | path to the superseded evidence document, relative to this file |
+| `supersedes` | yes | relative path to the superseded document; must resolve within the initial evidence directory |
 | `delta` | yes | what changed between the two reviewed commits |
 | `reverified` | yes | array of check names re-run for this round (at least one) |
 | `blocker_dispositions` | as needed | array of `{prior_location, status, evidence}`; one per prior blocker |
@@ -96,9 +100,14 @@ The validator enforces, at minimum:
 - the schema id matches and no unknown fields are present;
 - commit ids are full, lowercase hex, and (with `--repo`) exist in the given
   local checkout, with the merge base an ancestor of the reviewed commit;
+- with `--expected-head`, the top-level `reviewed_commit` equals the
+  expected head exactly (superseded documents in the chain are exempt);
 - a `fail` in `tested` implies at least one blocker;
 - a `not-run` (or empty `tested`) implies at least one recorded gap;
 - blocker locations are unique within a document;
+- `supersedes` paths are relative and resolve within the directory of the
+  initial evidence document — absolute, `..` and symlink escapes are
+  rejected;
 - a re-review binds to a new commit, its prior evidence is valid, every
   prior blocker has exactly one disposition, and an `open` disposition
   matches a current blocker;

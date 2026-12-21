@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS_REVIEW = Path(__file__).resolve().parents[1]
 if str(TOOLS_REVIEW) not in sys.path:
@@ -76,6 +77,14 @@ class ExampleTests(unittest.TestCase):
         _, text = run_main(str(EXAMPLES / "no-blockers.json"))
         self.assertIn("commit binding not verified", text)
 
+    def test_expected_head_accepts_superseded_chain(self):
+        doc = json.loads((EXAMPLES / "re-review.json").read_text(
+            encoding="utf-8"))
+        code, text = run_main(str(EXAMPLES / "re-review.json"),
+                              "--expected-head", doc["reviewed_commit"])
+        self.assertEqual(vr.EXIT_OK, code, text)
+        self.assertNotIn("does not match --expected-head", text)
+
 
 class InvalidFixtureTests(unittest.TestCase):
     """Every negative fixture must fail with the expected diagnosis."""
@@ -122,6 +131,98 @@ class UsageTests(unittest.TestCase):
         self.assertIn("usage error", text)
 
 
+class ExpectedHeadTests(unittest.TestCase):
+    """--expected-head pins the top-level reviewed commit exactly."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="fluxvale-review-test-")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def _evidence(self, sha):
+        doc = json.loads((EXAMPLES / "blocked.json").read_text(
+            encoding="utf-8"))
+        doc["reviewed_commit"] = sha
+        path = self.root / "evidence.json"
+        path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        return path
+
+    def test_matching_head_is_valid(self):
+        path = self._evidence("a" * 40)
+        code, text = run_main(str(path), "--expected-head", "a" * 40)
+        self.assertEqual(vr.EXIT_BLOCKED, code, text)
+        self.assertNotIn("does not match --expected-head", text)
+
+    def test_stale_head_fails(self):
+        path = self._evidence("a" * 40)
+        code, text = run_main(str(path), "--expected-head", "b" * 40)
+        self.assertEqual(vr.EXIT_INVALID, code, text)
+        self.assertIn("does not match --expected-head", text)
+        self.assertIn("stale evidence", text)
+
+    def test_expected_head_must_be_full_sha(self):
+        path = self._evidence("a" * 40)
+        code, text = run_main(str(path), "--expected-head", "a" * 7)
+        self.assertEqual(vr.EXIT_INVALID, code)
+        self.assertIn("usage error", text)
+        self.assertIn("--expected-head", text)
+
+
+class SupersedesRestrictionTests(unittest.TestCase):
+    """Supersedes must not read outside the initial evidence directory."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="fluxvale-review-test-")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        initial = json.loads((EXAMPLES / "initial-review.json").read_text(
+            encoding="utf-8"))
+        (self.root / "initial.json").write_text(
+            json.dumps(initial, indent=2), encoding="utf-8")
+
+    def _rereview(self, path, supersedes):
+        re_review = json.loads((EXAMPLES / "re-review.json").read_text(
+            encoding="utf-8"))
+        re_review["re_review"]["supersedes"] = supersedes
+        path.write_text(json.dumps(re_review, indent=2), encoding="utf-8")
+        return path
+
+    def test_absolute_supersedes_rejected(self):
+        path = self._rereview(self.root / "rereview.json",
+                              str(self.root / "initial.json"))
+        code, text = run_main(str(path))
+        self.assertEqual(vr.EXIT_INVALID, code, text)
+        self.assertIn("must be a relative path", text)
+
+    def test_parent_escape_rejected(self):
+        nested = self.root / "rounds"
+        nested.mkdir()
+        path = self._rereview(nested / "rereview.json", "../initial.json")
+        code, text = run_main(str(path))
+        self.assertEqual(vr.EXIT_INVALID, code, text)
+        self.assertIn("must stay within the evidence directory", text)
+
+    def test_symlink_escape_rejected(self):
+        outside = tempfile.TemporaryDirectory(
+            prefix="fluxvale-review-outside-")
+        self.addCleanup(outside.cleanup)
+        target = Path(outside.name) / "initial.json"
+        target.write_text((self.root / "initial.json").read_text(
+            encoding="utf-8"), encoding="utf-8")
+        (self.root / "link.json").symlink_to(target)
+        path = self._rereview(self.root / "rereview.json", "link.json")
+        code, text = run_main(str(path))
+        self.assertEqual(vr.EXIT_INVALID, code, text)
+        self.assertIn("must stay within the evidence directory", text)
+
+    def test_symlink_within_directory_allowed(self):
+        (self.root / "alias.json").symlink_to(self.root / "initial.json")
+        path = self._rereview(self.root / "rereview.json", "alias.json")
+        code, text = run_main(str(path))
+        self.assertEqual(vr.EXIT_OK, code, text)
+        self.assertNotIn("status: INVALID", text)
+
+
 class UnitTests(unittest.TestCase):
 
     def test_sha_pattern(self):
@@ -144,6 +245,15 @@ class UnitTests(unittest.TestCase):
         self.assertFalse(vr.nonempty_str(" "))
         self.assertFalse(vr.nonempty_str(""))
         self.assertFalse(vr.nonempty_str(7))
+
+    def test_git_subprocesses_disable_lazy_fetch(self):
+        completed = subprocess.CompletedProcess([], returncode=0,
+                                                stdout="", stderr="")
+        with mock.patch("subprocess.run", return_value=completed) as run:
+            code, _, _ = vr.run_git(Path("."), ["rev-parse", "--git-dir"])
+        self.assertEqual(0, code)
+        env = run.call_args.kwargs["env"]
+        self.assertEqual("1", env.get("GIT_NO_LAZY_FETCH"))
 
 
 @unittest.skipUnless(shutil.which("git"), "git is required for binding tests")
@@ -253,6 +363,22 @@ class RepoBindingTests(unittest.TestCase):
         self.assertEqual(vr.EXIT_INVALID, code)
         self.assertIn("prior reviewed commit", text)
         self.assertIn("not found in repository", text)
+
+    def test_stale_head_fails_despite_valid_binding(self):
+        path = self._write_evidence(self.prior, self.base)
+        code, text = run_main(str(path), "--repo", str(self.repo),
+                              "--expected-head", self.head)
+        self.assertEqual(vr.EXIT_INVALID, code, text)
+        self.assertIn("does not match --expected-head", text)
+        self.assertIn("stale evidence", text)
+        self.assertNotIn("not found in repository", text)
+
+    def test_expected_head_match_with_repo(self):
+        path = self._write_evidence(self.head, self.base)
+        code, text = run_main(str(path), "--repo", str(self.repo),
+                              "--expected-head", self.head)
+        self.assertEqual(vr.EXIT_BLOCKED, code, text)
+        self.assertNotIn("does not match --expected-head", text)
 
 
 if __name__ == "__main__":

@@ -5,17 +5,22 @@ Reads one or more JSON review-evidence documents produced with the reviewer
 guide (reviewer-guide.md) and checks their structure and internal consistency:
 binding to the exact reviewed commit, separation of blockers from advisory
 suggestions, recording of verification gaps, and re-review evidence after
-revisions.
+revisions. ``--expected-head`` pins the top-level reviewed commit to the
+exact head of an active review (for example a PR head), so evidence recorded
+against an older, stale head fails even when it is otherwise valid.
 
 The validator is deliberately offline. It reads only the files you pass (plus
-local ``supersedes`` references) and, when ``--repo`` is given, runs local git
-read commands against one local checkout. It never contacts the network,
-never posts anything and never approves or merges a change: a valid review
-report is evidence for humans, not authorization.
+local ``supersedes`` references, which must stay within the directory of the
+initial evidence document) and, when ``--repo`` is given, runs local git read
+commands against one local checkout with ``GIT_NO_LAZY_FETCH=1`` so a
+partial-clone checkout never fetches missing objects. It never contacts the
+network, never posts anything and never approves or merges a change: a valid
+review report is evidence for humans, not authorization.
 
 Exit codes:
   0  all documents valid and none records blockers (gaps may still exist)
-  1  usage error, unreadable file, invalid evidence or failed repo binding
+  1  usage error, unreadable file, invalid evidence, stale head or failed
+     repo binding
   2  all documents valid and at least one records blockers
 """
 
@@ -23,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -68,8 +74,9 @@ class UsageError(Exception):
 class Context:
     """Shared validation context; ``repo`` is a local checkout or None."""
 
-    def __init__(self, repo):
+    def __init__(self, repo, expected_head=None):
         self.repo = repo
+        self.expected_head = expected_head
 
 
 class FileResult:
@@ -254,11 +261,18 @@ def _validate_re_review(doc, info, label, errors):
 # File-level validation (loading, supersedes chains, repo binding)
 
 
-def validate_file(path, label, ctx, chain=None):
-    """Validate one evidence file, following its supersedes chain."""
+def validate_file(path, label, ctx, chain=None, allowed_dir=None):
+    """Validate one evidence file, following its supersedes chain.
+
+    ``allowed_dir`` is the directory of the initial (top-level) evidence
+    document; every supersedes reference in the chain must resolve within
+    it. ``None`` means this is the initial document.
+    """
     result = FileResult(path, label)
     chain = chain or []
     resolved = path.resolve()
+    if allowed_dir is None:
+        allowed_dir = resolved.parent
     if resolved in chain:
         result.errors.append(f"{label}: supersedes cycle through {path}")
         return result
@@ -275,8 +289,10 @@ def validate_file(path, label, ctx, chain=None):
     result.doc = doc
     result.info = validate_document(doc, label, result.errors)
     if result.info is not None:
-        _validate_supersedes(result, doc, label, ctx, chain + [resolved])
+        _validate_supersedes(result, doc, label, ctx, chain + [resolved],
+                             allowed_dir)
         if not chain:
+            _check_expected_head(result, ctx)
             if ctx.repo is not None:
                 _check_repo_binding(result, ctx)
             elif result.info["sha"]:
@@ -284,19 +300,29 @@ def validate_file(path, label, ctx, chain=None):
     return result
 
 
-def _validate_supersedes(result, doc, label, ctx, chain):
+def _validate_supersedes(result, doc, label, ctx, chain, allowed_dir):
     re_review = doc.get("re_review")
     if not isinstance(re_review, dict):
         return
     supersedes = re_review.get("supersedes")
     if not nonempty_str(supersedes):
         return
+    if Path(supersedes).is_absolute():
+        result.errors.append(f"{label}.re_review: 'supersedes' must be a "
+                             f"relative path, not absolute: {supersedes}")
+        return
     prior_path = (result.path.parent / supersedes).resolve()
+    if not prior_path.is_relative_to(allowed_dir):
+        result.errors.append(f"{label}.re_review: 'supersedes' must stay "
+                             f"within the evidence directory "
+                             f"({allowed_dir}): {supersedes}")
+        return
     if not prior_path.exists():
         result.errors.append(f"{label}.re_review: supersedes file not found: "
                              f"{supersedes}")
         return
-    prior = validate_file(prior_path, f"{label} -> {supersedes}", ctx, chain)
+    prior = validate_file(prior_path, f"{label} -> {supersedes}", ctx, chain,
+                          allowed_dir)
     result.prior = prior
     if prior.errors:
         result.errors.append(f"{label}.re_review: superseded evidence "
@@ -336,6 +362,25 @@ def _check_rereview_semantics(label, info, prior_info, errors):
                           "current blocker matches it")
 
 
+def _check_expected_head(result, ctx):
+    """The top-level reviewed commit must equal the expected head exactly.
+
+    Superseded documents in the chain are exempt: they legitimately record
+    earlier heads. A mismatch means the evidence is stale for the current
+    review (the head moved after the evidence was written).
+    """
+    expected = ctx.expected_head
+    if expected is None:
+        return
+    sha = result.info.get("sha")
+    if sha is None:
+        return
+    if sha != expected:
+        result.errors.append(f"{result.label}: reviewed_commit {sha} does "
+                             f"not match --expected-head {expected}: stale "
+                             "evidence (the head moved after this review)")
+
+
 def _check_repo_binding(result, ctx):
     """Verify the recorded commits exist in the given local repository."""
     repo = ctx.repo
@@ -371,10 +416,14 @@ def _check_repo_binding(result, ctx):
 
 
 def run_git(repo, args):
+    # GIT_NO_LAZY_FETCH=1 keeps git from fetching missing objects from a
+    # promisor remote (partial clone); validation stays offline.
+    env = dict(os.environ)
+    env["GIT_NO_LAZY_FETCH"] = "1"
     try:
         proc = subprocess.run(["git", "-C", str(repo)] + list(args),
                               capture_output=True, text=True, timeout=30,
-                              check=False)
+                              check=False, env=env)
         return proc.returncode, proc.stdout.strip(), proc.stderr.strip()
     except subprocess.TimeoutExpired:
         return 124, "", "git command timed out"
@@ -490,13 +539,19 @@ def build_parser():
                      "or merges; a review report alone does not authorize a "
                      "merge."),
         epilog=("exit codes: 0 valid with no blockers recorded; 1 usage "
-                "error, unreadable or invalid evidence, or failed repository "
-                "binding; 2 valid with blockers recorded."))
+                "error, unreadable or invalid evidence, stale head, or "
+                "failed repository binding; 2 valid with blockers "
+                "recorded."))
     parser.add_argument("paths", nargs="+", metavar="EVIDENCE",
                         help="review evidence JSON document(s) to validate")
     parser.add_argument("--repo", metavar="PATH",
                         help="optional local git checkout used to verify "
                              "that recorded commits exist and are related")
+    parser.add_argument("--expected-head", metavar="SHA",
+                        help="expected full commit id of the current review "
+                             "head (for example the PR head); the top-level "
+                             "reviewed_commit must match it exactly or the "
+                             "evidence is stale")
     return parser
 
 
@@ -512,7 +567,12 @@ def main(argv=None, out=None):
     repo = Path(args.repo).resolve() if args.repo else None
     if repo is not None and not prepare_repo(repo, out):
         return EXIT_INVALID
-    ctx = Context(repo)
+    if args.expected_head is not None and not SHA_PATTERN.fullmatch(
+            args.expected_head):
+        print("usage error: --expected-head must be a full 40- or "
+              "64-character lowercase hex commit id", file=out)
+        return EXIT_INVALID
+    ctx = Context(repo, args.expected_head)
     results = [validate_file(Path(raw_path), raw_path, ctx)
                for raw_path in args.paths]
     for result in results:
@@ -524,8 +584,8 @@ def main(argv=None, out=None):
           f"valid, {blocked} with blockers, {invalid} invalid", file=out)
     print(NOT_APPROVED_NOTE, file=out)
     if invalid:
-        print("exit 1: invalid evidence, unreadable file or failed "
-              "repository binding", file=out)
+        print("exit 1: invalid evidence, stale head, unreadable file or "
+              "failed repository binding", file=out)
         return EXIT_INVALID
     if blocked:
         print("exit 2: valid evidence with blockers recorded (not an "

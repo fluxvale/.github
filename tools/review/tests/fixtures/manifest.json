@@ -87,6 +87,14 @@
     {
       "path": "rereview/supersedes-missing-file.json",
       "expect_contains": ["supersedes file not found"]
+    },
+    {
+      "path": "rereview/supersedes-absolute.json",
+      "expect_contains": ["'supersedes' must be a relative path"]
+    },
+    {
+      "path": "rereview/supersedes-escape.json",
+      "expect_contains": ["must stay within the evidence directory"]
     }
   ]
 }
