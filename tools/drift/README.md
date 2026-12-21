@@ -15,12 +15,19 @@ verifies, offline and read-only:
 
 1. **Documented baseline files** — every path in `baseline_files` exists,
    is a regular file and is non-empty.
-2. **Entrypoint** — the documented local check command has a real
+2. **Version label** — the `workflow_version` tag appears literally in
+   at least one baseline file, so human readers can see the adopted
+   version. A missing label is drift, except in one case: when the
+   manifest declares a `workflow_commit` and a shared guide link pins
+   exactly that commit, the pin already proves the baseline and the
+   missing label is only an advisory. Wrong or missing link pins fail
+   the run in every case.
+3. **Entrypoint** — the documented local check command has a real
    entrypoint defining it: `just <recipe>` (justfile), `make <target>`
    (Makefile) or `npm run <script>` (package.json), detected by parsing
    the file as text. A project may skip this check with an explicit
    reason instead.
-3. **Shared guide links** — Markdown links in the baseline files that
+4. **Shared guide links** — Markdown links in the baseline files that
    match `shared_links.pattern` carry a ref pinned to the adopted
    baseline: either the exact `workflow_version` tag, or — when the
    manifest declares `workflow_commit` — that exact full 40-hex

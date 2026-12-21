@@ -387,6 +387,30 @@ def check_baseline_files(
     return findings, texts
 
 
+def has_exact_commit_pin(manifest: Manifest, texts: dict[str, str]) -> bool:
+    """Whether a versionable baseline link pins the declared commit.
+
+    Scans the same Markdown links as the shared-guide link check, so an
+    advisory version-label finding never rests on a link that the link
+    check itself would reject, exempt or fence off.
+    """
+    commit = manifest.workflow_commit
+    if commit is None:
+        return False
+    for text in texts.values():
+        for url in extract_links(text):
+            if not manifest.link_pattern.search(url):
+                continue
+            ref = classify_ref(url)
+            if (
+                ref is not None
+                and FULL_SHA_RE.fullmatch(ref)
+                and ref.lower() == commit.lower()
+            ):
+                return True
+    return False
+
+
 def check_version_documented(
     manifest: Manifest, texts: dict[str, str]
 ) -> list[Finding]:
@@ -400,6 +424,16 @@ def check_version_documented(
                 "ok",
                 f"workflow version {manifest.workflow_version} "
                 f"documented in {documented}",
+            )
+        ]
+    if has_exact_commit_pin(manifest, texts):
+        return [
+            Finding(
+                "advise",
+                f"workflow version {manifest.workflow_version} not documented "
+                "in any baseline file, but a shared guide link pins the exact "
+                "declared workflow commit; document the human-readable "
+                "version label too",
             )
         ]
     return [

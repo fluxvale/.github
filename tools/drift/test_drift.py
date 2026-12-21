@@ -451,6 +451,44 @@ class LinkTests(DriftTestCase):
         self.assertEqual(code, 1)
         self.assertIn("not documented in any baseline file", out)
 
+    def test_missing_version_with_exact_commit_pin_is_advisory(self):
+        manifest = build_manifest(workflow_commit=BASELINE_COMMIT)
+        self.write_with_guide(
+            "# Guide\n\n[workflow]"
+            f"(https://github.com/fluxvale/.github/commit/{BASELINE_COMMIT})\n",
+            manifest,
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("[drift]", out)
+        self.assertIn(
+            "[advise] workflow version v0.1 not documented in any "
+            "baseline file, but a shared guide link pins the exact "
+            "declared workflow commit",
+            out,
+        )
+        self.assertIn(f"pinned to workflow commit {BASELINE_COMMIT}", out)
+        self.assertIn("summary: 0 drift, 1 advisory — no drift", out)
+
+    def test_missing_version_with_wrong_commit_pin_still_drift(self):
+        manifest = build_manifest(workflow_commit=BASELINE_COMMIT)
+        self.write_with_guide(
+            "# Guide\n\n[workflow]"
+            f"(https://github.com/fluxvale/.github/commit/{OTHER_COMMIT})\n",
+            manifest,
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "[drift] workflow version v0.1 not documented in any baseline file",
+            out,
+        )
+        self.assertIn(
+            f"pinned to commit {OTHER_COMMIT}, expected the declared "
+            f"workflow commit {BASELINE_COMMIT}",
+            out,
+        )
+
 
 class DocumentationTests(unittest.TestCase):
     def test_readme_relative_links_resolve(self):
