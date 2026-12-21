@@ -28,7 +28,7 @@ non-blob, over 256 KiB, NUL byte, invalid UTF-8, or control characters
 beyond tab/newline/CR; exit 2: usage or environment error (unsafe path,
 not a repository, git failure).
 
-## Relation to thalmyra's `tools/context.py`
+## Relation to a reference project's working-tree context tool
 
 That tool bundles tracked working-tree files, including uncommitted
 edits, for reviewing work in progress. This tool exports committed
