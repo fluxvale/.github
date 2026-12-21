@@ -1,12 +1,12 @@
 # FluxVale engineering standards
 
-[Read the v0.1 proposal](docs/workflow.md) · [Track the pilot](https://github.com/fluxvale/.github/issues/1)
+[Read the v0.1 standard](docs/workflow.md) · [Track adoption](https://github.com/fluxvale/.github/issues/1)
 
 A contributor moving between projects should know how to start work, verify a
 change and get it reviewed. This public repository holds the common workflow.
 Projects own their implementation, architecture and operational procedures.
 
-## Try it in a repository
+## Apply the standard
 
 1. Pick the closest [profile](docs/workflow.md#repository-profiles). Compare the
    proposed workflow with the project's existing checks and review rules.
@@ -17,11 +17,11 @@ Projects own their implementation, architecture and operational procedures.
    worktree and verify that CI runs the same underlying checks.
 4. Try one ordinary change and one change requiring maintainer review.
    Record missing checks, unexpected permissions and redundant steps in the
-   project issue. Share sanitized lessons in the pilot.
+   project issue. Share sanitized lessons in the rollout issue.
 
-The proposal is opt-in. Templates stay under `templates/` during the pilot.
+The workflow applies across FluxVale. Projects adapt the examples under `templates/`.
 Moving them into organization default locations requires a separate review.
-See [decision 0001](docs/decisions/0001-pilot.md).
+See [decision 0001](docs/decisions/0001-workflow.md).
 
 ## Contribute here
 

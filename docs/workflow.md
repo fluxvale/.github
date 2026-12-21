@@ -1,6 +1,6 @@
 # FluxVale development workflow v0.1
 
-**Status** — Proposed for pilot use. Existing project requirements remain in force.
+**Status** — Organization baseline. Existing project requirements remain in force.
 Adopt changes to review authority and branch protections explicitly.
 
 ## Start with the issue
@@ -59,7 +59,7 @@ Record notable changes in the project's release history if maintained.
 ## Review and merge
 
 1. Get an independent review of substantive changes using the project's
-   reviewer process. Review the full diff against the target branch.
+   reviewer process or the [review checklist](review.md). Review the full diff against the target branch.
    Record the reviewed commit, findings and verification gaps.
 2. Fix blocking defects or resolve disagreements with evidence. Track
    actionable advice that falls outside scope. Review subsequent changes
@@ -95,5 +95,5 @@ in the owning project.
 | Library or provider | Consumer compatibility, examples and release checks |
 | Distribution or documentation | Focused installation, link or content checks as appropriate |
 
-Lightweight repositories may document a native check directly. Existing
-repositories can migrate incrementally. Record deviations in the local guide.
+Lightweight repositories may document a native check directly. Record deviations
+in the local guide.
