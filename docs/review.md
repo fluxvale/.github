@@ -18,9 +18,9 @@ impact and smallest useful correction. Separate advisory suggestions from
 correctness issues. If there are no blockers, state that and list any gaps.
 A check that was skipped or not run is recorded as a gap, never omitted. A
 pre-existing failure is recorded as such, not as a blocker of this change.
-After changes, verify fixes and review the delta under the project protocol.
-Do not edit a review of an earlier head: record each round under the
-project protocol as a new review on the new head, stating for each
-earlier blocker whether it is resolved, downgraded to advisory, or
-still open.
-A review report alone does not authorize a merge.
+That rule classifies findings only; required checks and merge gates still
+apply. After changes, verify fixes and review the delta under the project
+protocol. Do not edit a review of an earlier head: record each round under
+the project protocol as a new review on the new head, stating for each
+earlier blocker whether it is resolved, downgraded to advisory, or still
+open. A review report alone does not authorize a merge.
