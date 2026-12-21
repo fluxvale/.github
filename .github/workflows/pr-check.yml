@@ -1,39 +1,81 @@
 name: pr-check
-# Advisory adoption of this repository's own pr-check at workflow v0.2.0
-# (#18). ADVISORY BY DESIGN: keep this job out of any aggregate or
-# required job and leave rulesets alone — making it merge-blocking is a
-# separate maintainer decision. No continue-on-error here: a red
-# advisory result must stay visible. Rollback: delete this file.
+# Shared, ruleset-required pr-check at workflow v0.3 (#20). This single
+# file is the merge-blocking check for the whole organization: an
+# organization ruleset's "Require workflows to pass before merging" rule
+# points at this path in fluxvale/.github pinned to a full commit SHA on
+# the target repositories' default branches, so a release is one SHA bump
+# in the ruleset. The same file keeps running on this repository's own
+# pull requests as a normal pull_request workflow, where the declared
+# activity types (including edited) apply.
+#
+# Documented ruleset-workflow constraints this file obeys
+# (docs.github.com, "Available rules for rulesets" and "Troubleshooting
+# rules" — see docs/journal/0020-require-shared-pr-check-org-wide.md for
+# the verified list):
+# - ruleset dispatch ignores pull_request filters (types, branches,
+#   paths) and always uses the default activity types, so title or body
+#   edits do not re-run the check in other repositories;
+# - merge_group must be declared or merges through a merge queue fail;
+# - no cancel-in-progress concurrency: every dispatched run must report;
+# - the rule blocks direct pushes, so the ruleset must target only
+#   default branches, never all branches.
+#
+# Rollback: disable or repoint the ruleset; the file itself keeps running
+# as this repository's own check.
+
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
-  check:
-    name: PR metadata (advisory)
+  pr-check:
+    # Stable job name: this is the check context reported on the pull
+    # request and required by the ruleset.
+    name: pr-check
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Report resolved workflow identity
+        run: |
+          echo "event_name=${{ github.event_name }} repository=${{ github.repository }}"
+          echo "workflow_ref=${{ github.workflow_ref }}"
+          echo "workflow_sha=${{ github.workflow_sha }}"
       # Trust properties: the script comes from an immutable ref of this
-      # repository pinned by full commit SHA (the adopted v0.2.0
-      # revision), the token is read-only, and nothing from the pull
-      # request is ever checked out or executed — only the event JSON
-      # is read. Never point ref at PR-head code.
+      # repository, the token is read-only, and nothing from the pull
+      # request is ever checked out or executed — only the event JSON is
+      # read. Never point ref at PR-head code.
+      #
+      # Same-commit reference: in ruleset dispatch (any repository other
+      # than this one) github.workflow_sha is the commit of the workflow
+      # file that defines this job, so the script always runs from the
+      # exact commit the ruleset pinned — one SHA bump releases workflow
+      # and script together. In this repository's own runs the workflow
+      # file comes from the pull request, so the literal adopted SHA is
+      # used instead and PR-head code is never executed; if the context
+      # is unexpectedly empty the literal SHA keeps the check trusted.
+      # Verify workflow_sha in the step log on the first ruleset
+      # dispatch before widening the ruleset.
       - name: Trusted script at an immutable ref (never PR code)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: fluxvale/.github
-          ref: 5ad4660b13f25fd2126b0311014275a8e6bbecdd # v0.2.0
+          ref: ${{ (github.repository == 'fluxvale/.github' && '5ad4660b13f25fd2126b0311014275a8e6bbecdd') || github.workflow_sha || '5ad4660b13f25fd2126b0311014275a8e6bbecdd' }} # adopted v0.2.0 / same-commit / fallback
           path: .standards
           persist-credentials: false
           sparse-checkout: |
             tools/pr-check
       - name: Validate PR title and body
+        if: github.event_name == 'pull_request'
         run: python3 .standards/tools/pr-check/pr_check.py "$GITHUB_EVENT_PATH"
+      - name: Report for merge queue
+        # Pull-request metadata was already validated on each
+        # pull_request run; this step only lets the check report a
+        # conclusion on the merge group.
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "pr-check: merge_group run; PR metadata was validated on each pull_request run."

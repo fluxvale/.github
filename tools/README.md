@@ -27,6 +27,13 @@ Never track `main`: two checkouts would give different verdicts for the
 same input. Pin the tag or, better, its full commit SHA
 (`git rev-parse v0.2.0^{commit}`).
 
+pr-check is not consumed by copy: workflow v0.3 requires it
+organization-wide through the shared workflow in this repository (see
+[pr-check](pr-check/README.md)), and repositories keep no workflow copy.
+The pinned-checkout pattern below is what a repository uses for a check
+it owns locally, such as repo-specific PR metadata rules beyond the
+shared ones:
+
 CI, in the consuming repository (`example-org/my-repo`):
 
 ```yaml
