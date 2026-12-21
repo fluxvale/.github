@@ -2,8 +2,9 @@
 
 Review the issue, relevant project decisions and diff from the target merge
 base to the proposed head. Record the full head commit SHA and describe what
-you tested. Restart the review if the head moves. Keep review artifacts free
-of private data. Follow local review budgets.
+you tested. Recheck the head before posting; if it moved, inspect the new
+diff first. Keep review artifacts free of private data. Follow local review
+budgets.
 
 - Does the change solve the stated problem without unrelated changes?
 - Which previously working case could fail? Test a boundary or failure case.
@@ -18,7 +19,8 @@ correctness issues. If there are no blockers, state that and list any gaps.
 A check that was skipped or not run is recorded as a gap, never omitted. A
 pre-existing failure is recorded as such, not as a blocker of this change.
 After changes, verify fixes and review the delta under the project protocol.
-Do not edit a review of an earlier head: record each round as a new marked
-GitHub review on the new head, stating for each earlier blocker whether it
-is resolved, downgraded to advisory, or still open.
+Do not edit a review of an earlier head: record each round under the
+project protocol as a new review on the new head, stating for each
+earlier blocker whether it is resolved, downgraded to advisory, or
+still open.
 A review report alone does not authorize a merge.
