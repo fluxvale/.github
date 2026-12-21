@@ -25,7 +25,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/<name>
 
 Never track `main`: two checkouts would give different verdicts for the
 same input. Pin the tag or, better, its full commit SHA
-(`git rev-parse v0.1.0^{commit}`).
+(`git rev-parse v0.2.0^{commit}`).
 
 CI, in the consuming repository (`example-org/my-repo`):
 
@@ -33,7 +33,7 @@ CI, in the consuming repository (`example-org/my-repo`):
 - uses: actions/checkout@<full-commit-sha-of-the-action>
   with:
     repository: fluxvale/.github
-    ref: <full commit SHA of the tag>  # v0.1.0
+    ref: <full commit SHA of the tag>  # v0.2.0
     path: .fluxvale-standards
     sparse-checkout: |
       tools/pr-check
@@ -44,7 +44,7 @@ CI, in the consuming repository (`example-org/my-repo`):
 Local, from the consuming repository's root:
 
 ```sh
-git clone --depth 1 --branch v0.1.0 https://github.com/fluxvale/.github.git \
+git clone --depth 1 --branch v0.2.0 https://github.com/fluxvale/.github.git \
   /tmp/fluxvale-standards
 python3 /tmp/fluxvale-standards/tools/context/export_context.py
 ```
