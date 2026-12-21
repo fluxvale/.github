@@ -1,86 +1,65 @@
 #!/usr/bin/env python3
-"""Local context export pilot: print allowlisted root files from HEAD.
+"""Export committed files from HEAD for sharing outside a repository."""
 
-Fixed allowlist: AGENTS.md and README.md, read as git blobs -- never the
-working tree -- so uncommitted edits stay private.  Each blob is read by
-the exact object ID recorded in the ls-tree snapshot used for
-validation, never by re-resolving HEAD, so a commit that moves HEAD
-mid-run cannot desynchronize validated metadata from exported content.
-Output is stdout only, preceded by a manual-redaction warning; no
-network, no file writes, no workflow activation.  Rejects missing,
-symlink, non-blob, binary (NUL byte), over-limit, invalid UTF-8 and
-unsafe terminal control character entries, exporting nothing (exit 1).
-
-Git subprocesses run with GIT_NO_LAZY_FETCH=1: git must not lazily
-fetch missing objects over the network, so the pilot stays offline.  In
-a partial or shallow clone whose HEAD blobs are not present locally,
-cat-file fails and the pilot exits 2.
-"""
-
+import argparse
 import os
 import re
 import subprocess
 import sys
 
-ALLOWLIST = ("AGENTS.md", "README.md")  # fixed root-level tracked files
 MAX_BYTES = 262144  # 256 KiB per file
-
-# Characters allowed from the control ranges: tab, newline, carriage
-# return.  Everything else in C0 (U+0000-U+001F), DEL (U+007F) and C1
-# (U+0080-U+009F) is rejected: ESC and friends can reprogram a terminal.
+DEFAULT_PATHS = ("AGENTS.md", "README.md")
+# C0, DEL and C1 control characters except tab, newline, carriage return.
 UNSAFE_CTRL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x80-\x9f]")
+BANNER = ("[!] MANUAL REDACTION REQUIRED before sharing this output.\n"
+          "[!] Inspect every line for secrets, tokens, internal hostnames,\n"
+          "[!] personal data, or anything not cleared for public release.\n")
 
-BANNER = (
-    "[!] MANUAL REDACTION REQUIRED before sharing this output.\n"
-    "[!] Inspect every line for secrets, tokens, internal hostnames,\n"
-    "[!] personal data, or anything else not cleared for public release.\n"
-)
+
+def fail(message):
+    sys.stderr.buffer.write(f"error: {message}\n".encode("utf-8", "replace"))
+    sys.exit(2)
 
 
 def git(*args):
     env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
     proc = subprocess.run(("git",) + args, capture_output=True, env=env)
     if proc.returncode != 0:
-        detail = proc.stderr.decode("utf-8", "replace").strip()
-        print(f"error: git {' '.join(args)} failed: {detail}", file=sys.stderr)
-        sys.exit(2)
+        fail(f"git {' '.join(args)} failed: "
+             f"{proc.stderr.decode('utf-8', 'replace').strip()}")
     return proc.stdout
 
 
-def head_entries(root):
-    out = git("-C", root, "ls-tree", "-l", "HEAD", "--", *ALLOWLIST).decode()
+def collect(root, paths):
+    """Validate paths against one HEAD snapshot; return (blobs, rejects)."""
+    out = git("-C", root, "ls-tree", "-l", "-z", "HEAD", "--", *paths)
     entries = {}
-    for line in out.splitlines():
-        meta, path = line.split("\t", 1)
-        mode, otype, oid, size = meta.split()
-        entries[path] = (mode, otype, oid, size)
-    return entries
-
-
-def collect(root):
-    """Validate the allowlist against HEAD; return (blobs, rejections).
-
-    Content is fetched by the OID from the ls-tree snapshot above, so
-    validation and exported bytes always describe the same object even
-    if HEAD moves between the two git calls.
-    """
+    for record in filter(None, out.split(b"\0")):
+        meta, tab, path = record.partition(b"\t")
+        fields = meta.split()
+        if not tab or len(fields) != 4:
+            fail(f"unparsable ls-tree output: {record!r}")
+        entries[path] = [f.decode("ascii", "replace") for f in fields]
     blobs, rejects = {}, []
-    entries = head_entries(root)
-    for path in ALLOWLIST:
-        if path not in entries:
-            rejects.append(f"{path}: missing (not tracked at HEAD)")
+    for path in paths:
+        entry = entries.get(os.fsencode(path))
+        if entry is None:
+            rejects.append(f"{path}: not tracked at HEAD")
             continue
-        mode, otype, oid, size = entries[path]
+        mode, otype, oid, size = entry
         if mode == "120000":
             rejects.append(f"{path}: symlink rejected")
             continue
         if otype != "blob":
             rejects.append(f"{path}: not a regular file ({otype})")
             continue
+        if not size.isdigit():
+            # BAD (older git: -): sizing the blob would lazy-fetch it.
+            fail(f"{path}: object not available locally; fetch the blob first")
         if int(size) > MAX_BYTES:
             rejects.append(f"{path}: {size} bytes exceeds {MAX_BYTES} limit")
             continue
-        blob = git("-C", root, "cat-file", "blob", oid)
+        blob = git("-C", root, "cat-file", "blob", oid)  # snapshotted OID
         if b"\x00" in blob:
             rejects.append(f"{path}: binary content (NUL byte) rejected")
             continue
@@ -89,32 +68,41 @@ def collect(root):
         except UnicodeDecodeError:
             rejects.append(f"{path}: invalid UTF-8 rejected")
             continue
-        match = UNSAFE_CTRL.search(text)
-        if match:
-            char = f"U+{ord(match.group()):04X}"
-            rejects.append(
-                f"{path}: unsafe terminal control character {char} rejected"
-            )
+        if UNSAFE_CTRL.search(text):
+            rejects.append(f"{path}: unsafe control character rejected")
             continue
         blobs[path] = blob
     return blobs, rejects
 
 
-def main():
-    root = git("rev-parse", "--show-toplevel").decode().strip()
-    blobs, rejects = collect(root)
-    sys.stdout.write(BANNER)
-    for reason in rejects:
-        print(f"reject: {reason}")
+def render(blobs):
+    """Build the export: fences outgrow any backtick run in the content."""
+    headers = [f"\n## {path} @ HEAD\n\n".encode("utf-8", "surrogateescape")
+               for path in blobs]
+    texts = [b if b.endswith(b"\n") else b + b"\n" for b in blobs.values()]
+    material = b"".join(headers) + b"".join(texts)
+    longest = max(map(len, re.findall(rb"`+", material)), default=0)
+    fence = b"`" * max(3, longest + 1)
+    sections = [h + fence + b"\n" + t + fence + b"\n"
+                for h, t in zip(headers, texts)]
+    return b"".join([BANNER.encode()] + sections)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("paths", nargs="*", default=DEFAULT_PATHS)
+    args = parser.parse_args(argv)
+    for path in args.paths:
+        if os.path.isabs(path) or ".." in path.split("/"):
+            parser.error(f"unsafe path: {path!r}")
+    root = os.fsdecode(git("rev-parse", "--show-toplevel").rstrip())
+    blobs, rejects = collect(root, list(dict.fromkeys(args.paths)))
     if rejects:
+        for reason in rejects:
+            sys.stderr.buffer.write(
+                f"reject: {reason}\n".encode("utf-8", "replace"))
         return 1
-    for path in ALLOWLIST:
-        sys.stdout.write(f"\n----- begin {path} @ HEAD -----\n")
-        # collect() already validated strict UTF-8 and control characters.
-        sys.stdout.write(blobs[path].decode("utf-8"))
-        if not blobs[path].endswith(b"\n"):
-            sys.stdout.write("\n")
-        sys.stdout.write(f"----- end {path} -----\n")
+    sys.stdout.buffer.write(render(blobs))
     return 0
 
 
