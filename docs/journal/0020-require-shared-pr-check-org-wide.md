@@ -81,6 +81,18 @@ What GitHub documents, checked from the live docs on 2026-12-21:
   was added. A dry run of the updated checker over the last ten merged
   pull requests (#19, #17, #14, #12, #10, #8, #6, #5, #4, #3) passes ten
   of ten, matching the v0.2.0 result.
+- Live dispatch on the pull request for this change (#21): the workflow
+  ran as a normal `pull_request` workflow in this repository, the
+  identity step logged
+  `workflow_ref=fluxvale/.github/.github/workflows/pr-check.yml@refs/pull/21/merge`
+  and `workflow_sha=4b1b83a446ebc11e0ddd20ce5cd34bbff42ff003` (the PR
+  merge commit), and the checkout step logged
+  `HEAD is now at 5ad4660` — the literal adopted SHA, not the PR merge
+  SHA. This confirms that `github.workflow_sha` tracks the workflow
+  file's own ref, and that for this repository's own runs that ref is
+  pull-request-derived, which is exactly why the workflow pins the
+  literal adopted SHA there. The v0.2.0 script then validated the pull
+  request (OK: conventional title and issue reference).
 
 ## Decisions
 
