@@ -25,7 +25,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/<name>
 
 Never track `main`: two checkouts would give different verdicts for the
 same input. Pin the tag or, better, its full commit SHA
-(`git rev-parse v0.2.0^{commit}`).
+(`git rev-parse v0.3.0^{commit}`).
 
 pr-check is not consumed by copy: workflow v0.3 requires it
 organization-wide through the shared workflow in this repository (see
@@ -45,7 +45,7 @@ CI, in the consuming repository (`example-org/my-repo`):
 from the consuming repository's root:
 
 ```sh
-git clone --depth 1 --branch v0.2.0 https://github.com/fluxvale/.github.git \
+git clone --depth 1 --branch v0.3.0 https://github.com/fluxvale/.github.git \
   /tmp/fluxvale-standards
 python3 /tmp/fluxvale-standards/tools/context/export_context.py
 ```

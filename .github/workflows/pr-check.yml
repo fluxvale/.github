@@ -64,7 +64,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: fluxvale/.github
-          ref: ${{ (github.repository == 'fluxvale/.github' && '5ad4660b13f25fd2126b0311014275a8e6bbecdd') || github.workflow_sha || '5ad4660b13f25fd2126b0311014275a8e6bbecdd' }} # adopted v0.2.0 / same-commit / fallback
+          ref: ${{ (github.repository == 'fluxvale/.github' && 'f3a87eac78e80aa01432ca887bdff4e389f891f0') || github.workflow_sha || 'f3a87eac78e80aa01432ca887bdff4e389f891f0' }} # adopted v0.3.0 / same-commit / fallback
           path: .standards
           persist-credentials: false
           sparse-checkout: |
