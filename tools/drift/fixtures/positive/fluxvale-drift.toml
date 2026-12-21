@@ -1,0 +1,12 @@
+# FluxVale drift baseline — synthetic sample project (clean fixture).
+schema = 1
+workflow_version = "v0.1"
+workflow_commit = "0123456789abcdef0123456789abcdef01234567"
+
+baseline_files = ["AGENTS.md", "docs/workflow-notes.md"]
+
+[entrypoint]
+command = "just check"
+
+[shared_links]
+pattern = 'github\.com/fluxvale/\.github/'

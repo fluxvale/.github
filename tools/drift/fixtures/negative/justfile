@@ -1,0 +1,9 @@
+# Sample widget tasks — synthetic fixture with a drifted entrypoint.
+
+default: fmt
+
+fmt:
+    python3 -m black .
+
+test:
+    python3 -m unittest discover -s tests
