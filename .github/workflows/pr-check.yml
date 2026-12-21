@@ -48,7 +48,10 @@ jobs:
       # Trust properties: the script comes from an immutable ref of this
       # repository, the token is read-only, and nothing from the pull
       # request is ever checked out or executed — only the event JSON is
-      # read. Never point ref at PR-head code.
+      # read. Never point ref at PR-head code. Since v7, checkout also
+      # refuses fork pull-request checkouts under pull_request_target
+      # and workflow_run by default; keep allow-unsafe-pr-checkout
+      # unset here.
       #
       # Same-commit reference: in ruleset dispatch (any repository other
       # than this one) github.workflow_sha is the commit of the workflow
@@ -61,7 +64,7 @@ jobs:
       # Verify workflow_sha in the step log on the first ruleset
       # dispatch before widening the ruleset.
       - name: Trusted script at an immutable ref (never PR code)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: fluxvale/.github
           ref: ${{ (github.repository == 'fluxvale/.github' && 'f3a87eac78e80aa01432ca887bdff4e389f891f0') || github.workflow_sha || 'f3a87eac78e80aa01432ca887bdff4e389f891f0' }} # adopted v0.3.0 / same-commit / fallback

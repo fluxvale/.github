@@ -46,3 +46,29 @@ The shared checker and its ruleset-required workflow. Code:
   only). `Part of #N` exists for slice pull requests of an umbrella
   issue. Same-repository `#N` references only: no `owner/repo#N` form is
   accepted for any keyword.
+
+## Release procedure
+
+A release of the shared workflow is two maintainer steps, in order:
+
+1. Merge the change to `main` in this repository.
+2. Re-pin the organization ruleset's "Require workflows to pass before
+   merging" entry to the merge commit SHA.
+
+What to expect around a re-pin:
+
+- Re-pinning invalidates the pr-check result on every open pull request
+  in the targeted repositories: each needs a new push, a branch update,
+  or a close-and-reopen before pr-check reports again. List the open
+  pull requests before re-pinning so none are forgotten.
+- Ruleset-dispatched runs use the default activity types only, so an
+  `edited` event (a title or body fix) does not re-run the check in the
+  targeted repositories. After fixing a pull request title or body
+  there, push again or close and reopen. In this repository the
+  workflow also triggers normally, so `edited` still re-runs here.
+- Ruleset-dispatched runs in other repositories cannot be read with
+  `gh run view --log` (it 404s); fetch the pr-check job log through the
+  jobs API instead: `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`.
+- This repository's own literal adopted SHA follows the release in a
+  separate adoption change (decision 0003); the workflow bump and the
+  adoption are deliberately not one change.
