@@ -1,6 +1,7 @@
 # FluxVale drift baseline — synthetic sample project (drifted fixture).
 schema = 1
 workflow_version = "v0.1"
+workflow_commit = "0123456789abcdef0123456789abcdef01234567"
 
 baseline_files = ["AGENTS.md", "docs/workflow-notes.md"]
 
@@ -9,13 +10,3 @@ command = "just check"
 
 [shared_links]
 pattern = 'github\.com/fluxvale/\.github/'
-
-[[exceptions]]
-pattern = '/tree/main/examples/'
-kind = "reference-project"
-reason = "Reference project examples intentionally track the default branch."
-
-[[exceptions]]
-pattern = '/tree/main/archive/'
-kind = "optional-alias"
-reason = "Stale exception that matches no link in this fixture."
