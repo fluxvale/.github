@@ -12,10 +12,10 @@ carries the link. The pilot makes no network calls and changes nothing
 on disk.
 
 `Closes #N` and `Refs #N` are the documented convention; `Fixes #N` and
-`Resolves #N` are also accepted for compatibility with Thalmyra's CI
-gate. The title check accepts the full Conventional Commit type list;
-repositories may enforce a narrower set (Thalmyra's CI omits `style`
-and `revert`).
+`Resolves #N` are also accepted for compatibility with the reference
+project's CI gate. The title check accepts the full Conventional Commit
+type list; repositories may enforce a narrower set (the reference
+project's CI omits `style` and `revert`).
 
 ## Usage
 

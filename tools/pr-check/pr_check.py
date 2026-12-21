@@ -9,10 +9,10 @@ or --help prints usage) and checks the pull request title and body:
   blank (whitespace-only descriptions fail)
 - the body references an issue with ``Closes #N``, ``Fixes #N``,
   ``Resolves #N`` or ``Refs #N`` (case-insensitive; ``Fixes`` and
-  ``Resolves`` are accepted for compatibility with Thalmyra's CI
-  gate), where ``N`` is a positive, delimited number and the reference
-  is visible: GitHub renders HTML comments invisible, so references
-  hidden inside them do not count
+  ``Resolves`` are accepted for compatibility with the reference
+  project's CI gate), where ``N`` is a positive, delimited number and
+  the reference is visible: GitHub renders HTML comments invisible,
+  so references hidden inside them do not count
 
 Exits 0 when both checks pass, 1 when a check fails, and 2 on usage or
 input errors, including wrong-shaped event JSON. Standard library
