@@ -1,6 +1,6 @@
-# pr-check local pilot
+# pr-check
 
-[pr_check.py](pr_check.py) is a compact, standard-library-only pilot that
+[pr_check.py](pr_check.py) is a compact, standard-library-only checker that
 validates pull request metadata from a local GitHub event JSON file: the
 title must match a Conventional Commit pattern with a non-blank subject,
 and the body must reference an issue. References are matched
@@ -8,7 +8,7 @@ case-insensitively with a positive, delimited number, so `Refs #0no` and
 `Closes #12abc` fail, and references hidden inside HTML comments do not
 count: GitHub's issue-closing parser reads the raw body, but the checker
 deliberately ignores comment-hidden references so the visible description
-carries the link. The pilot makes no network calls and changes nothing
+carries the link. The checker makes no network calls and changes nothing
 on disk.
 
 Shared conventions and pinned consumption: [tools/README.md](../README.md).
@@ -44,16 +44,18 @@ positional arguments). Run the
 python3 -B -m unittest discover -s tools/pr-check -v
 ```
 
-## Advisory workflow example
+## Workflow example
 
-This pilot ships no workflow file and activates nothing. If it is ever
-promoted, keep the trust properties shown below: the script comes from an
-immutable checkout of the trusted repository pinned by full commit SHA,
-the token is read-only, and nothing from the pull request is ever
-checked out or executed — only the event JSON is read.
+Workflow v0.2 requires pr-check in every profile. Repositories adopt it
+through a pinned workflow like the one below, added in their own adoption
+PR; this repository ships no workflow file itself. Keep the trust
+properties shown below: the script comes from an immutable checkout of
+the trusted repository pinned by full commit SHA, the token is read-only,
+and nothing from the pull request is ever checked out or executed — only
+the event JSON is read.
 
 ```yaml
-# Advisory example only; placeholders stay generic.
+# Example only; placeholders stay generic.
 name: pr-check
 on:
   pull_request:
@@ -76,5 +78,6 @@ jobs:
         run: python3 tools/pr-check/pr_check.py "$GITHUB_EVENT_PATH"
 ```
 
-Promotion would be a change to automation and trust boundaries, so it
-needs maintainer review per the repository guide.
+Making pr-check block merges stays a per-repository ruleset decision.
+Changes to automation and trust boundaries need maintainer review per
+the repository guide.
