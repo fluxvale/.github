@@ -23,6 +23,9 @@ The workflow applies across FluxVale. Projects adapt the examples under `templat
 Moving them into organization default locations requires a separate review.
 See [decision 0001](docs/decisions/0001-workflow.md).
 
+The [shared tools](tools/README.md) — `pr-check`, `context` and `drift` — are
+consumed at pinned, tagged revisions.
+
 ## Contribute here
 
 Use the [workflow](docs/workflow.md) and link the rollout issue or a focused
