@@ -1,6 +1,7 @@
-# FluxVale development workflow v0.1
+# FluxVale development workflow v0.2
 
 **Status** — Organization baseline. Existing project requirements remain in force.
+Repositories adopt profile requirements through their own pinned adoption PR.
 Adopt changes to review authority and branch protections explicitly.
 
 ## Start with the issue
@@ -53,14 +54,16 @@ Include before and after evidence where it improves review. Sanitize artifacts.
 Update documentation in the same change. A decision records a durable
 trade-off, knowledge describes current invariants, a journal preserves
 investigation results and a runbook explains an operation. Use existing
-locations. Link between them and write only what future readers need.
-Record notable changes in the project's release history if maintained.
+locations, starting new ones from the [templates](templates/). Link
+between them and write only what future readers need. Record notable
+changes in the project's release history as the profile requires.
 
 ## Review and merge
 
 1. Get an independent review of substantive changes using the project's
-   reviewer process or the [review checklist](review.md). Review the full diff against the target branch.
-   Record the reviewed commit, findings and verification gaps.
+   reviewer procedure, built from the [reviewer template](templates/pr-review/SKILL.md)
+   and [review checklist](review.md). Review the full diff against the
+   target branch. Record the reviewed commit, findings and verification gaps.
 2. Fix blocking defects or resolve disagreements with evidence. Track
    actionable advice that falls outside scope. Review subsequent changes
    before readiness. Escalate ambiguous risks or three consecutive rounds
@@ -95,5 +98,21 @@ in the owning project.
 | Library or provider | Consumer compatibility, examples and release checks |
 | Distribution or documentation | Focused installation, link or content checks as appropriate |
 
-Lightweight repositories may document a native check directly. Record deviations
-in the local guide.
+### Required practices
+
+| Practice | Application | Infrastructure | Library or provider | Distribution or documentation |
+| --- | --- | --- | --- | --- |
+| Release history: Unreleased section, entry per notable change, PR link | Recommended | Optional | Required | Optional |
+| Decision records: numbered, from the shared template | Required | Optional | Recommended | Optional |
+| Issue journal and subsystem knowledge notes | Required | Required | Required | Required |
+| In-repo reviewer agent procedure | Required | Required | Required | Required |
+| Self-merge policy: explicit conditions, protected paths | Required | Required | Required | Required |
+| Context slices from the shared context export tool | Optional | Optional | Optional | Optional |
+| Before and after evidence for visual or behavioral changes | Recommended | Optional | Optional | Optional |
+| Post-merge verification and worktree teardown | Required | Required | Required | Recommended |
+| pr-check pinned by full commit SHA | Required | Required | Required | Required |
+
+Required applies in every repository of the profile, Recommended unless the
+local guide records a deviation, Optional where useful and N/A where the
+practice does not fit the profile. Lightweight repositories may document a
+native check directly. Record deviations in the local guide.
