@@ -58,6 +58,14 @@ class PositiveCases(unittest.TestCase):
         result = check(event("fix: keep visible refs", "Closes #3\n<!-- Closes #99 -->"))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_fixes_keyword_accepted(self):
+        result = check(event("fix(tools): tighten checks", "Fixes #2"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_resolves_keyword_accepted(self):
+        result = check(event("docs: explain usage", "Resolves #3"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 class NegativeCases(unittest.TestCase):
     def test_title_missing_type(self):
@@ -174,6 +182,61 @@ class InputCases(unittest.TestCase):
     def test_body_not_a_string(self):
         result = check({"pull_request": {"title": "fix: ok", "body": ["Refs", 1]}})
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_github_event_path_fallback(self):
+        handle, path = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(json.dumps(event("fix: parse the rule", "Refs #42")))
+        environment = dict(os.environ)
+        environment["GITHUB_EVENT_PATH"] = path
+        try:
+            result = subprocess.run(
+                [sys.executable, SCRIPT],
+                capture_output=True,
+                text=True,
+                check=False,
+                env=environment,
+            )
+        finally:
+            os.unlink(path)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("OK", result.stdout)
+
+    def test_help_long_flag(self):
+        result = subprocess.run(
+            [sys.executable, SCRIPT, "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("usage", result.stdout)
+
+    def test_help_short_flag(self):
+        result = subprocess.run(
+            [sys.executable, SCRIPT, "-h"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("usage", result.stdout)
+
+    def test_extra_positional_arguments_rejected(self):
+        result = subprocess.run(
+            [sys.executable, SCRIPT, "first.json", "second.json"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("usage", result.stderr)
+
+    def test_deeply_nested_json(self):
+        result = check_raw("[" * 100000 + "]" * 100000)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("invalid event input", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
 

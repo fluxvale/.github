@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Local pr-check pilot: validate a pull request event JSON file.
 
-Reads a GitHub event payload (from argv[1] or $GITHUB_EVENT_PATH) and
-checks the pull request title and body:
+Reads a GitHub event payload (from argv[1] or $GITHUB_EVENT_PATH; -h
+or --help prints usage) and checks the pull request title and body:
 
 - the title matches a Conventional Commit pattern
   ``type[optional scope][!]: description`` whose description is not
   blank (whitespace-only descriptions fail)
-- the body references an issue with ``Closes #N`` or ``Refs #N``
-  (case-insensitive), where ``N`` is a positive, delimited number and
-  the reference is visible: GitHub renders HTML comments invisible, so
-  references hidden inside them do not count
+- the body references an issue with ``Closes #N``, ``Fixes #N``,
+  ``Resolves #N`` or ``Refs #N`` (case-insensitive; ``Fixes`` and
+  ``Resolves`` are accepted for compatibility with Thalmyra's CI
+  gate), where ``N`` is a positive, delimited number and the reference
+  is visible: GitHub renders HTML comments invisible, so references
+  hidden inside them do not count
 
 Exits 0 when both checks pass, 1 when a check fails, and 2 on usage or
 input errors, including wrong-shaped event JSON. Standard library
@@ -24,11 +26,11 @@ import sys
 
 TYPES = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
 TITLE_RE = re.compile(rf"^({TYPES})(\([\w.\-]+\))?(!)?: (?=.*\S).+$")
-ISSUE_RE = re.compile(r"(?i)\b(?:closes|refs)\s+#[1-9]\d*(?!\w)")
+ISSUE_RE = re.compile(r"(?i)\b(?:closes|fixes|resolves|refs)\s+#[1-9]\d*(?!\w)")
 COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 OPEN_COMMENT_RE = re.compile(r"<!--.*$", re.DOTALL)
 
-USAGE = "usage: pr_check.py [event.json] (or set GITHUB_EVENT_PATH)"
+USAGE = "usage: pr_check.py [-h] [event.json] (or set GITHUB_EVENT_PATH)"
 
 
 def load_event(path):
@@ -80,19 +82,26 @@ def problems(event):
         failures.append(f"title is not a conventional commit: {title!r}")
     body = visible_body(pull.get("body") or "")
     if not ISSUE_RE.search(body):
-        failures.append("body has no issue reference (Closes #N or Refs #N)")
+        failures.append("body has no issue reference (Closes/Fixes/Resolves/Refs #N)")
     return failures
 
 
 def main(argv):
     """Run the checks and return the process exit code."""
-    path = argv[1] if len(argv) > 1 else os.environ.get("GITHUB_EVENT_PATH")
+    args = argv[1:]
+    if "-h" in args or "--help" in args:
+        print(USAGE + "\n\n" + __doc__)
+        return 0
+    if len(args) > 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    path = args[0] if args else os.environ.get("GITHUB_EVENT_PATH")
     if not path:
         print(USAGE, file=sys.stderr)
         return 2
     try:
         event = load_event(path)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         print(f"invalid event input: {error}", file=sys.stderr)
         return 2
     failures = problems(event)
