@@ -2,9 +2,12 @@
 
 [pr_check.py](pr_check.py) is a compact, standard-library-only pilot that
 validates pull request metadata from a local GitHub event JSON file: the
-title must match a Conventional Commit pattern, and the body must
-reference an issue with `Closes #N` or `Refs #N` (case-insensitive). It
-makes no network calls and changes nothing on disk.
+title must match a Conventional Commit pattern with a non-blank subject,
+and the body must reference an issue with `Closes #N` or `Refs #N`
+(case-insensitive). The issue number must be positive and delimited, so
+`Refs #0no` or `Closes #12abc` fail, and references hidden inside HTML
+comments do not count because GitHub renders them invisible. The
+pilot makes no network calls and changes nothing on disk.
 
 ## Usage
 
@@ -13,8 +16,9 @@ python3 tools/pr-check/pr_check.py path/to/event.json
 GITHUB_EVENT_PATH=path/to/event.json python3 tools/pr-check/pr_check.py
 ```
 
-Exit codes: `0` valid, `1` a check failed, `2` usage or input error.
-Run the [tests](test_pr_check.py) from the repository root:
+Exit codes: `0` valid, `1` a check failed, `2` a usage or input error
+(missing file, invalid JSON, or wrong-shaped event JSON). Run the
+[tests](test_pr_check.py) from the repository root:
 
 ```sh
 python3 -B -m unittest discover -s tools/pr-check -v
@@ -33,7 +37,7 @@ checked out or executed — only the event JSON is read.
 name: pr-check
 on:
   pull_request:
-    types: [opened, edited]
+    types: [opened, edited, synchronize, reopened]
 permissions:
   contents: read
 jobs:
@@ -45,6 +49,7 @@ jobs:
         with:
           repository: example-org/.github
           ref: <full-commit-sha-of-tools/pr-check>
+          persist-credentials: false
           sparse-checkout: |
             tools/pr-check
       - name: Validate PR title and body
