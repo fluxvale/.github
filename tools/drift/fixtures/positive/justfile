@@ -1,0 +1,10 @@
+# Sample widget tasks — synthetic fixture.
+
+default: check
+
+# Local PR verification; the drift baseline entrypoint.
+check:
+    python3 -m unittest discover -s tests
+
+fmt:
+    python3 -m black .
