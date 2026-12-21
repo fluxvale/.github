@@ -1,7 +1,7 @@
 # FluxVale engineering standards
 
-Follow [the shared workflow](docs/workflow.md), adopted at v0.2.0
-(5ad4660b13f25fd2126b0311014275a8e6bbecdd). This repository uses the
+Follow [the shared workflow](docs/workflow.md), adopted at v0.3.0
+(f3a87eac78e80aa01432ca887bdff4e389f891f0). This repository uses the
 distribution or documentation profile: journal and knowledge notes, the
 reviewer procedure, the self-merge policy and pr-check are required;
 post-merge verification is recommended. Release history and decision
@@ -15,9 +15,12 @@ document native checks. Check staged whitespace with
 run the tool tests from the root with
 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/<name>`;
 for workflow changes validate the YAML first (actionlint, else a
-Python parse). CI is the shared pr-check workflow: an organization
-ruleset makes it merge-blocking in the other repositories, while here
-it runs on pull requests through its normal trigger.
+Python parse). CI is the shared pr-check workflow: the organization
+ruleset requires it, pinned to the adopted SHA above, on this
+repository's default branch, so pr-check is required and merge-blocking
+here as well; the same file also triggers normally on this repository's
+own pull requests. The ruleset model and the no-copy rule live in
+[the shared workflow](docs/workflow.md).
 
 ## Practices
 
