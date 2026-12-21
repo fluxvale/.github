@@ -8,7 +8,11 @@ offline and read-only:
 * documented baseline files exist and are non-empty;
 * the documented local check command has an entrypoint that defines it;
 * Markdown links to the shared guide in the baseline files are pinned to
-  the adopted workflow version, with explicitly declared exceptions.
+  the adopted baseline — the exact ``workflow_version`` tag, or the exact
+  full 40-hex ``workflow_commit`` when the manifest declares one — with
+  explicitly declared exceptions. Arbitrary or abbreviated commit SHAs
+  never prove a baseline match, and at least one matching versionable
+  link must exist unless the requirement is waived with a reason.
 
 Only the Python standard library is used. Code from the checked checkout
 is never executed, the checkout is never modified, and no network or git
@@ -38,6 +42,7 @@ SUPPORTED_SCHEMA = 1
 TOP_LEVEL_KEYS = {
     "schema",
     "workflow_version",
+    "workflow_commit",
     "baseline_files",
     "entrypoint",
     "shared_links",
@@ -62,6 +67,8 @@ RAW_HOST_REF_RE = re.compile(
 )
 VERSIONISH_RE = re.compile(r"v?\d+(?:[.]\d+)+[\w.-]*")
 SHA_RE = re.compile(r"[0-9a-fA-F]{7,40}")
+FULL_SHA_RE = re.compile(r"[0-9a-fA-F]{40}")
+MIN_VERSIONABLE_LINKS = 1
 
 
 @dataclass
@@ -84,7 +91,9 @@ class Manifest:
     entrypoint_command: str | None
     entrypoint_skip: str | None
     link_pattern: "re.Pattern[str]"
+    link_skip_minimum: str | None
     exceptions: list[ExceptionRule]
+    workflow_commit: str | None = None
 
 
 @dataclass
@@ -203,6 +212,16 @@ def load_manifest(path: Path) -> tuple[Manifest | None, list[str]]:
     if not _is_filled_str(version):
         errors.append("workflow_version must be a non-empty string")
 
+    commit = data.get("workflow_commit")
+    if commit is not None and not (
+        isinstance(commit, str) and FULL_SHA_RE.fullmatch(commit)
+    ):
+        errors.append(
+            "workflow_commit must be a full 40-hex workflow commit SHA "
+            f"(got {commit!r})"
+        )
+        commit = None
+
     baseline_files = data.get("baseline_files")
     if not isinstance(baseline_files, list) or not baseline_files:
         errors.append("baseline_files must be a non-empty array of relative paths")
@@ -247,11 +266,12 @@ def load_manifest(path: Path) -> tuple[Manifest | None, list[str]]:
             command = None
 
     link_pattern = None
+    link_skip_minimum = None
     shared = data.get("shared_links")
     if not isinstance(shared, dict):
         errors.append("shared_links must be a table with a 'pattern' key")
     else:
-        unknown_shared = sorted(set(shared) - {"pattern"})
+        unknown_shared = sorted(set(shared) - {"pattern", "skip_minimum"})
         if unknown_shared:
             errors.append(f"unknown shared_links key(s): {', '.join(unknown_shared)}")
         value = shared.get("pattern")
@@ -264,6 +284,15 @@ def load_manifest(path: Path) -> tuple[Manifest | None, list[str]]:
                 errors.append(
                     f"shared_links.pattern is not a valid regular expression: {exc}"
                 )
+        link_skip_minimum = shared.get("skip_minimum")
+        if link_skip_minimum is not None and not _is_filled_str(
+            link_skip_minimum
+        ):
+            errors.append(
+                "shared_links.skip_minimum must state a non-empty reason "
+                "for waiving the minimum versionable link requirement"
+            )
+            link_skip_minimum = None
 
     rules: list[ExceptionRule] = []
     exceptions = data.get("exceptions", [])
@@ -322,7 +351,9 @@ def load_manifest(path: Path) -> tuple[Manifest | None, list[str]]:
             entrypoint_command=command,
             entrypoint_skip=skip,
             link_pattern=link_pattern,
+            link_skip_minimum=link_skip_minimum,
             exceptions=rules,
+            workflow_commit=commit,
         ),
         [],
     )
@@ -434,9 +465,64 @@ def check_entrypoint(root: Path, command: str) -> list[Finding]:
     return [Finding("drift", f"{NPM_FILE} does not define script '{name}'")]
 
 
+def classify_pin(
+    ref: str, manifest: Manifest, url: str, rel: str
+) -> tuple[str, str]:
+    """Classify one versionable ref against the declared baseline.
+
+    Returns ``(level, message)`` for the report line about this link.
+    Only an exact ``workflow_version`` tag match or, when declared, an
+    exact full 40-hex ``workflow_commit`` match is a pin; anything else
+    — including abbreviated or unrelated commit SHAs — is drift.
+    """
+    where = f"{url} ({rel})"
+    if ref == manifest.workflow_version:
+        return "ok", f"shared guide link pinned to {ref}: {where}"
+    commit = manifest.workflow_commit
+    if commit is not None and FULL_SHA_RE.fullmatch(ref):
+        if ref.lower() == commit.lower():
+            return (
+                "ok",
+                f"shared guide link pinned to workflow commit {ref}: {where}",
+            )
+        return (
+            "drift",
+            f"shared guide link pinned to commit {ref}, expected the "
+            f"declared workflow commit {commit}: {where}",
+        )
+    if SHA_RE.fullmatch(ref):
+        if commit is not None:
+            return (
+                "drift",
+                f"shared guide link pinned to abbreviated commit {ref}, "
+                f"which cannot prove a baseline match; pin the full "
+                f"40-hex workflow commit {commit} or the "
+                f"{manifest.workflow_version} tag: {where}",
+            )
+        return (
+            "drift",
+            f"shared guide link pinned to commit {ref}, but the manifest "
+            f"declares no workflow_commit to compare it with; pin the "
+            f"{manifest.workflow_version} tag or declare workflow_commit: "
+            f"{where}",
+        )
+    if VERSIONISH_RE.fullmatch(ref):
+        return (
+            "drift",
+            f"shared guide link pinned to {ref}, "
+            f"expected {manifest.workflow_version}: {where}",
+        )
+    return (
+        "drift",
+        f"shared guide link not pinned to "
+        f"{manifest.workflow_version}: {where}",
+    )
+
+
 def check_links(manifest: Manifest, texts: dict[str, str]) -> list[Finding]:
     findings: list[Finding] = []
     ignored = 0
+    versionable = 0
     for rel, text in texts.items():
         for url in extract_links(text):
             if not manifest.link_pattern.search(url):
@@ -447,16 +533,15 @@ def check_links(manifest: Manifest, texts: dict[str, str]) -> list[Finding]:
                 # the link cannot carry a pin, so it is not versionable.
                 ignored += 1
                 continue
+            versionable += 1
             rule = next(
                 (r for r in manifest.exceptions if r.compiled.search(url)), None
             )
             if rule is not None:
                 rule.used = True
-            pinned = ref == manifest.workflow_version or SHA_RE.fullmatch(ref)
-            if pinned:
-                findings.append(
-                    Finding("ok", f"shared guide link pinned to {ref}: {url} ({rel})")
-                )
+            level, message = classify_pin(ref, manifest, url, rel)
+            if level == "ok":
+                findings.append(Finding("ok", message))
             elif rule is not None:
                 findings.append(
                     Finding(
@@ -464,28 +549,42 @@ def check_links(manifest: Manifest, texts: dict[str, str]) -> list[Finding]:
                         f"{rule.kind} exception: {url} ({rel}) — {rule.reason}",
                     )
                 )
-            elif VERSIONISH_RE.fullmatch(ref):
-                findings.append(
-                    Finding(
-                        "drift",
-                        f"shared guide link pinned to {ref}, "
-                        f"expected {manifest.workflow_version}: {url} ({rel})",
-                    )
-                )
             else:
-                findings.append(
-                    Finding(
-                        "drift",
-                        f"shared guide link not pinned to "
-                        f"{manifest.workflow_version}: {url} ({rel})",
-                    )
-                )
+                findings.append(Finding("drift", message))
     if ignored:
         findings.append(
             Finding(
                 "info",
                 f"{ignored} shared guide link(s) without a ref segment ignored "
                 "as non-versionable",
+            )
+        )
+    # A checkout that removed its shared guide links must not read as
+    # clean: require at least one matching versionable link by default.
+    if versionable:
+        findings.append(
+            Finding(
+                "ok",
+                f"{versionable} matching versionable shared guide link(s) "
+                f"across baseline files (minimum {MIN_VERSIONABLE_LINKS})",
+            )
+        )
+    elif manifest.link_skip_minimum:
+        findings.append(
+            Finding(
+                "skip",
+                "minimum versionable link requirement waived (explicit): "
+                f"{manifest.link_skip_minimum}",
+            )
+        )
+    else:
+        findings.append(
+            Finding(
+                "drift",
+                f"no matching versionable shared guide link in any baseline "
+                f"file (minimum {MIN_VERSIONABLE_LINKS}); shared guide links "
+                "may have been removed — waive with shared_links.skip_minimum "
+                "and a reason only if that is intended",
             )
         )
     for rule in manifest.exceptions:

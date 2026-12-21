@@ -22,9 +22,14 @@ verifies, offline and read-only:
    reason instead.
 3. **Shared guide links** — Markdown links in the baseline files that
    match `shared_links.pattern` carry a ref pinned to the adopted
-   `workflow_version`: a matching version tag, or a commit SHA of 7 to
-   40 hex digits. Links without a ref segment, such as an issue or the
-   repository root, cannot carry a pin and are ignored.
+   baseline: either the exact `workflow_version` tag, or — when the
+   manifest declares `workflow_commit` — that exact full 40-hex
+   commit. An arbitrary or abbreviated commit SHA never proves a
+   baseline match. Links without a ref segment, such as an issue or the
+   repository root, cannot carry a pin and are ignored. At least one
+   matching versionable link must exist across the baseline files, so a
+   checkout that removed its shared guide links fails the run; that
+   requirement can be waived only explicitly, with a reason.
 
 Links that stay unpinned on purpose must be covered by an explicit
 exception with a pattern, a kind label and a reason — for example a
@@ -57,6 +62,10 @@ error.
 ```toml
 schema = 1
 workflow_version = "v0.1"
+# Optional: the full 40-hex workflow commit this baseline adopted.
+# When declared, links may pin to that exact commit instead of the tag;
+# abbreviated or unrelated SHAs are drift either way.
+# workflow_commit = "0123456789abcdef0123456789abcdef01234567"
 
 baseline_files = ["AGENTS.md", "docs/workflow-notes.md"]
 
@@ -67,6 +76,8 @@ command = "just check"
 
 [shared_links]
 pattern = 'github\.com/fluxvale/\.github/'
+# Optional, with a reason, when no baseline link can carry a pin at all:
+# skip_minimum = "Reference project; no versionable guide links."
 
 [[exceptions]]
 pattern = '/tree/main/examples/'
@@ -81,7 +92,8 @@ reason = "Alias entry files are optional and carry no workflow version."
 
 Every key is validated: unknown keys, duplicate entries and exceptions
 without a reason are manifest errors. `baseline_files` paths must be
-relative and resolve inside the checkout. Pin extraction understands
+relative and resolve inside the checkout. `workflow_commit`, when
+present, must be a full 40-hex commit SHA. Pin extraction understands
 GitHub-style ref segments (`/blob/`, `/tree/`, `/raw/`, `/tag/`,
 `/commit/`, `/commits/`) and `raw.githubusercontent.com` URLs. The
 command is documented in the checked project's guide; this repository
@@ -96,7 +108,10 @@ owns only the check logic, never the project's workflow itself.
 - Entrypoint detection covers top-level recipes and targets; namespaced
   or generated entrypoints need `skip` with a reason until supported.
 - Links are checked for pins, not liveness: nothing is fetched, and a
-  pin only helps when the shared repository published that ref.
+  pin only helps when the shared repository published that ref. Only
+  the exact `workflow_version` tag or the exact declared
+  `workflow_commit` proves a match; a SHA that merely looks like one
+  never does, and it cannot be resolved offline.
 - The manifest records *what* to verify, never copies of the shared
   documents, so the workflow text can evolve without breaking checks.
 

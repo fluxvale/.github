@@ -29,6 +29,11 @@ PINNED_GUIDE = (
     "[workflow](https://github.com/fluxvale/.github/blob/v0.1/docs/workflow.md)\n"
 )
 
+# Synthetic commit SHAs; never a real repository's commit.
+BASELINE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
+OTHER_COMMIT = "89abcdef0123456789abcdef0123456789abcdef"
+SHORT_COMMIT = "0123456"
+
 
 def build_manifest(
     baseline_files=("AGENTS.md",),
@@ -36,11 +41,17 @@ def build_manifest(
     skip=None,
     pattern="github[.]com/fluxvale/[.]github/",
     exceptions=(),
+    workflow_commit=None,
+    skip_minimum=None,
 ):
     """Render a baseline manifest for synthetic checkouts."""
     lines = [
         "schema = 1",
         'workflow_version = "v0.1"',
+    ]
+    if workflow_commit is not None:
+        lines.append(f'workflow_commit = "{workflow_commit}"')
+    lines += [
         "",
         "baseline_files = ["
         + ", ".join(f'"{name}"' for name in baseline_files)
@@ -53,6 +64,8 @@ def build_manifest(
     else:
         lines.append(f'command = "{command}"')
     lines += ["", "[shared_links]", f"pattern = '{pattern}'"]
+    if skip_minimum is not None:
+        lines.append(f'skip_minimum = "{skip_minimum}"')
     for item in exceptions:
         lines += [
             "",
@@ -98,6 +111,11 @@ class CommittedFixtureTests(DriftTestCase):
         self.assertIn("shared guide link pinned to v0.1", out)
         self.assertIn("reference-project exception", out)
         self.assertIn("optional-alias exception", out)
+        self.assertIn(
+            "4 matching versionable shared guide link(s) across baseline "
+            "files (minimum 1)",
+            out,
+        )
 
     def test_negative_fixture_reports_each_drift(self):
         code, out, err = self.run_tool(NEGATIVE_FIXTURE)
@@ -108,9 +126,15 @@ class CommittedFixtureTests(DriftTestCase):
         self.assertIn(
             "shared guide link pinned to v0.2, expected v0.1", out
         )
+        self.assertIn(
+            "shared guide link pinned to commit "
+            "0123456789abcdef0123456789abcdef01234567, but the manifest "
+            "declares no workflow_commit",
+            out,
+        )
         self.assertIn("reference-project exception", out)
         self.assertIn("matched no versionable links", out)
-        self.assertIn("summary: 4 drift, 1 advisory — drift detected", out)
+        self.assertIn("summary: 5 drift, 1 advisory — drift detected", out)
 
 
 class ManifestValidationTests(DriftTestCase):
@@ -149,6 +173,36 @@ class ManifestValidationTests(DriftTestCase):
         code, out, err = self.run_tool()
         self.assertEqual(code, 2)
         self.assertIn("entrypoint.command must be one of", err)
+
+    def test_workflow_commit_must_be_full_40_hex(self):
+        self.write(
+            "fluxvale-drift.toml", build_manifest(workflow_commit=SHORT_COMMIT)
+        )
+        self.write("AGENTS.md", PINNED_GUIDE)
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 2)
+        self.assertIn(
+            "workflow_commit must be a full 40-hex workflow commit SHA", err
+        )
+
+    def test_skip_minimum_requires_reason(self):
+        self.write(
+            "fluxvale-drift.toml", build_manifest(skip_minimum="")
+        )
+        self.write("AGENTS.md", PINNED_GUIDE)
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 2)
+        self.assertIn("skip_minimum must state a non-empty reason", err)
+
+    def test_unknown_shared_links_key_rejected(self):
+        self.write(
+            "fluxvale-drift.toml",
+            "[shared_links]\npattern = 'x'\nunexpected = true\n",
+        )
+        self.write("AGENTS.md", PINNED_GUIDE)
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 2)
+        self.assertIn("unknown shared_links key", err)
 
     def test_exception_without_reason_rejected(self):
         self.write(
@@ -229,15 +283,8 @@ class LinkTests(DriftTestCase):
         self.write("fluxvale-drift.toml", manifest or build_manifest())
         self.write("AGENTS.md", guide)
 
-    def test_commit_sha_pin_accepted(self):
-        self.write_with_guide(
-            "# Guide\n\nv0.1 [workflow]"
-            "(https://github.com/fluxvale/.github/commit/"
-            "0123456789abcdef0123456789abcdef01234567)\n"
-        )
-        code, out, err = self.run_tool()
-        self.assertEqual(code, 0, out + err)
-        self.assertIn("pinned to 0123456789abcdef0123456789abcdef01234567", out)
+    def guide_with_link(self, url):
+        return f"# Guide\n\nv0.1 [workflow]({url})\n"
 
     def test_raw_host_url_pin(self):
         manifest = build_manifest(pattern="fluxvale/[.]github")
@@ -251,9 +298,72 @@ class LinkTests(DriftTestCase):
         self.assertEqual(code, 0, out + err)
         self.assertIn("shared guide link pinned to v0.1", out)
 
+    def test_expected_workflow_commit_pin_accepted(self):
+        manifest = build_manifest(workflow_commit=BASELINE_COMMIT)
+        self.write_with_guide(
+            self.guide_with_link(
+                "https://github.com/fluxvale/.github/commit/" + BASELINE_COMMIT
+            ),
+            manifest,
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(f"pinned to workflow commit {BASELINE_COMMIT}", out)
+
+    def test_unrelated_commit_is_drift(self):
+        manifest = build_manifest(workflow_commit=BASELINE_COMMIT)
+        self.write_with_guide(
+            self.guide_with_link(
+                "https://github.com/fluxvale/.github/commit/" + OTHER_COMMIT
+            ),
+            manifest,
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn(
+            f"pinned to commit {OTHER_COMMIT}, expected the declared "
+            f"workflow commit {BASELINE_COMMIT}",
+            out,
+        )
+
+    def test_abbreviated_commit_is_drift_even_when_it_prefixes(self):
+        manifest = build_manifest(workflow_commit=BASELINE_COMMIT)
+        self.write_with_guide(
+            self.guide_with_link(
+                "https://github.com/fluxvale/.github/blob/" + SHORT_COMMIT
+            ),
+            manifest,
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn(
+            f"pinned to abbreviated commit {SHORT_COMMIT}, which cannot "
+            "prove a baseline match",
+            out,
+        )
+        self.assertIn(f"pin the full 40-hex workflow commit {BASELINE_COMMIT}", out)
+
+    def test_arbitrary_sha_without_declared_commit_is_drift(self):
+        for ref in (SHORT_COMMIT, BASELINE_COMMIT, OTHER_COMMIT):
+            with self.subTest(ref=ref):
+                self.write_with_guide(
+                    self.guide_with_link(
+                        "https://github.com/fluxvale/.github/blob/" + ref
+                    )
+                )
+                code, out, err = self.run_tool()
+                self.assertEqual(code, 1, out + err)
+                self.assertIn(
+                    f"pinned to commit {ref}, but the manifest declares no "
+                    "workflow_commit to compare it with",
+                    out,
+                )
+
     def test_link_without_ref_segment_ignored(self):
         self.write_with_guide(
-            "# Guide\n\nv0.1 [issues](https://github.com/fluxvale/.github/issues/1)\n"
+            "# Guide\n\nv0.1 [workflow]"
+            "(https://github.com/fluxvale/.github/blob/v0.1/docs/workflow.md) "
+            "and [issues](https://github.com/fluxvale/.github/issues/1)\n"
         )
         code, out, err = self.run_tool()
         self.assertEqual(code, 0, out + err)
@@ -261,7 +371,9 @@ class LinkTests(DriftTestCase):
 
     def test_links_in_fenced_code_ignored(self):
         self.write_with_guide(
-            "# Guide\n\nv0.1\n\n```sh\n"
+            "# Guide\n\nv0.1 "
+            "[workflow](https://github.com/fluxvale/.github/blob/v0.1/"
+            "docs/workflow.md)\n\n```sh\n"
             "# unpinned example, must not count\n"
             "open https://github.com/fluxvale/.github/blob/main/docs/workflow.md\n"
             "```\n"
@@ -278,6 +390,47 @@ class LinkTests(DriftTestCase):
         code, out, err = self.run_tool()
         self.assertEqual(code, 1)
         self.assertIn("shared guide link not pinned to v0.1", out)
+
+    def test_removed_shared_guide_links_is_drift(self):
+        self.write_with_guide(
+            "# Guide\n\nFluxVale workflow v0.1, links removed.\n"
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "no matching versionable shared guide link in any baseline file "
+            "(minimum 1)",
+            out,
+        )
+        self.assertIn("may have been removed", out)
+
+    def test_only_non_versionable_links_is_drift(self):
+        self.write_with_guide(
+            "# Guide\n\nv0.1 [issues](https://github.com/fluxvale/.github/"
+            "issues/1)\n"
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn("without a ref segment ignored as non-versionable", out)
+        self.assertIn(
+            "no matching versionable shared guide link in any baseline file",
+            out,
+        )
+
+    def test_skip_minimum_waives_requirement_with_reason(self):
+        manifest = build_manifest(
+            skip_minimum="Reference project; no versionable guide links."
+        )
+        self.write_with_guide(
+            "# Guide\n\nFluxVale workflow v0.1, no links.\n", manifest
+        )
+        code, out, err = self.run_tool()
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(
+            "[skip] minimum versionable link requirement waived (explicit): "
+            "Reference project; no versionable guide links.",
+            out,
+        )
 
     def test_stale_exception_is_advisory_only(self):
         manifest = build_manifest(
