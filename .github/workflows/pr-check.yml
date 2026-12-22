@@ -4,9 +4,13 @@ name: pr-check
 # organization ruleset's "Require workflows to pass before merging" rule
 # points at this path in fluxvale/.github pinned to a full commit SHA on
 # the target repositories' default branches, so a release is one SHA bump
-# in the ruleset. The same file keeps running on this repository's own
-# pull requests as a normal pull_request workflow, where the declared
-# activity types (including edited) apply.
+# in the ruleset. The ruleset governs this repository's own pull
+# requests too: they run as ruleset dispatches of the default-branch
+# copy, never the pull request's own file, so an edited event (a title
+# or body fix) does not re-run the check here either — push or close
+# and reopen. The declared activity types apply only to normal
+# dispatch, which resumes if the ruleset stops targeting this
+# repository (see Rollback below).
 #
 # Documented ruleset-workflow constraints this file obeys
 # (docs.github.com, "Available rules for rulesets" and "Troubleshooting
@@ -14,7 +18,8 @@ name: pr-check
 # the verified list):
 # - ruleset dispatch ignores pull_request filters (types, branches,
 #   paths) and always uses the default activity types, so title or body
-#   edits do not re-run the check in other repositories;
+#   edits do not re-run the check in any targeted repository, this
+#   one included;
 # - merge_group must be declared or merges through a merge queue fail;
 # - no cancel-in-progress concurrency: every dispatched run must report;
 # - the rule blocks direct pushes, so the ruleset must target only
@@ -48,20 +53,24 @@ jobs:
       # Trust properties: the script comes from an immutable ref of this
       # repository, the token is read-only, and nothing from the pull
       # request is ever checked out or executed — only the event JSON is
-      # read. Never point ref at PR-head code.
+      # read. Never point ref at PR-head code. Since v7, checkout also
+      # refuses fork pull-request checkouts under pull_request_target
+      # and workflow_run by default; keep allow-unsafe-pr-checkout
+      # unset here.
       #
-      # Same-commit reference: in ruleset dispatch (any repository other
-      # than this one) github.workflow_sha is the commit of the workflow
-      # file that defines this job, so the script always runs from the
-      # exact commit the ruleset pinned — one SHA bump releases workflow
-      # and script together. In this repository's own runs the workflow
-      # file comes from the pull request, so the literal adopted SHA is
-      # used instead and PR-head code is never executed; if the context
-      # is unexpectedly empty the literal SHA keeps the check trusted.
-      # Verify workflow_sha in the step log on the first ruleset
-      # dispatch before widening the ruleset.
+      # Same-commit reference: in ruleset dispatch github.workflow_sha
+      # is the commit of the workflow file that defines this job, so
+      # outside this repository the script always runs from the exact
+      # commit the ruleset pinned — one SHA bump releases workflow and
+      # script together. This repository's own pull requests get the
+      # same ruleset dispatch, but the ref pins the adopted release SHA
+      # literally so its runs stay on the release this repository
+      # adopted rather than the ruleset pin; PR-head code is never
+      # executed, and if the context is unexpectedly empty the literal
+      # SHA keeps the check trusted. Verify workflow_sha in the step
+      # log on the first ruleset dispatch before widening the ruleset.
       - name: Trusted script at an immutable ref (never PR code)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: fluxvale/.github
           ref: ${{ (github.repository == 'fluxvale/.github' && 'f3a87eac78e80aa01432ca887bdff4e389f891f0') || github.workflow_sha || 'f3a87eac78e80aa01432ca887bdff4e389f891f0' }} # adopted v0.3.0 / same-commit / fallback

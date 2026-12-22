@@ -73,6 +73,20 @@ are recorded in
 and the
 [issue journal](../../docs/journal/INDEX.md).
 
+### Releasing
+
+A release is a merge to `main`, then the maintainer re-pins the
+organization ruleset to the merge commit SHA. Re-pinning invalidates
+the pr-check result on every open pull request in the targeted
+repositories — each needs a push, a branch update, or a close/reopen to
+run again — and ruleset-dispatched runs ignore `edited`, so a fixed
+title or body needs a push or a reopen here as in every other targeted
+repository. Logs of ruleset-dispatched runs, this repository's own
+included, are not readable with `gh run view --log` (404); fetch them
+with `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`.
+The full procedure and its invariants live in
+[knowledge: pr-check](../../docs/knowledge/pr-check.md).
+
 Making pr-check block merges is an organization-level decision: the
 maintainer configures and bumps the ruleset. Changes to automation and
 trust boundaries need maintainer review per the repository guide.
