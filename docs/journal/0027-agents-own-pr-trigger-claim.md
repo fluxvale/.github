@@ -47,8 +47,9 @@ tracks.
 
 - Replace the "triggers normally" clause in `AGENTS.md` with a short
   accurate statement — runs here are dispatched by the organization
-  ruleset from the pinned commit, `edited` does not re-run the check,
-  and a title or body fix needs a push or a close/reopen — and link to
+  ruleset from the default-branch commit the ruleset pins, `edited` does
+  not re-run the check, and a title or body fix needs a push or a
+  close/reopen — and link to
   [the pr-check knowledge note](../knowledge/pr-check.md) instead of
   duplicating its detail. No other wording in `AGENTS.md` changes.
 - The knowledge note stays untouched: it is already accurate, and the

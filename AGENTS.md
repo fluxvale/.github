@@ -19,8 +19,8 @@ Python parse). CI is the shared pr-check workflow: the organization
 ruleset requires it, pinned to the adopted SHA above, on this
 repository's default branch, so pr-check is required and merge-blocking
 here as well. Runs here are dispatched by the organization ruleset from
-the pinned commit, so `edited` does not re-run the check: a title or
-body fix needs a push or a close/reopen. See
+the default-branch commit the ruleset pins, so `edited` does not re-run
+the check: a title or body fix needs a push or a close/reopen. See
 [the pr-check knowledge note](docs/knowledge/pr-check.md). The ruleset
 model and the no-copy rule live in
 [the shared workflow](docs/workflow.md).
